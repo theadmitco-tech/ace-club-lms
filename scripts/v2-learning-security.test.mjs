@@ -240,6 +240,7 @@ test('course page never serializes stale resource URLs against newer gates or mi
   let accessState = [], enrolledState = [];
   const jsx = (type, props) => ({ type, props });
   const page = load('src/app/schedule/v2/[batchId]/page.tsx', {
+    '@/lib/v2CourseReadmes': load('src/lib/v2CourseReadmes.ts'),
     'react/jsx-runtime': { jsx, jsxs: jsx }, 'next/link': { default: 'Link' }, 'next/navigation': { notFound: () => { throw Error('notFound'); }, redirect: url => { throw Error(`redirect:${url}`); } },
     '@/lib/server/v2LearningFeature': { isV2LearningEnabled: () => true }, '@/lib/server/v2Learning': { getMyV2LearningState: async () => state },
     '@/components/student/V2LearningWorkspace': { V2LearningWorkspace: 'LearningWorkspace' },

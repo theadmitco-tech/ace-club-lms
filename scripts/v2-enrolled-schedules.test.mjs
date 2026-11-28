@@ -92,6 +92,7 @@ test('enrollment action delegates authorization and refreshes views only after c
   const action=load('src/app/admin/v2/batches/[batchId]/students/actions.ts',{
     'next/cache':{revalidatePath:(...args)=>calls.push(args)},
     '@/lib/server/v2Enrollments':{setV2Enrollment:async(input)=>{assert.equal(input,studentId);return {status};}},
+    '@/lib/server/v2StudentDelivery':{setV2LiveRegistration:async()=>{throw Error('Enrollment never gives a live seat by itself');}},
   });
   await action.setEnrollmentAction(studentId);assert.equal(calls.length,0);
   status='success';await action.setEnrollmentAction(studentId);assert.deepEqual(calls,[['/admin/v2/batches','layout'],['/schedule/v2']]);
