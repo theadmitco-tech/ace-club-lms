@@ -12,8 +12,8 @@ function getInitials(name: string) {
   return name.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
 }
 
-/** `courses` lists the student's batches; the menu shows them only when there is more than one. */
-export function StudentHeader({ studentName, courses = [] }: { studentName: string; courses?: { href: string; title: string; current: boolean }[] }) {
+/** The account menu exposes one library and the student's live cohort. */
+export function StudentHeader({ studentName }: { studentName: string; courses?: { href: string; title: string; current: boolean }[] }) {
   const preview = isV2Phase1PreviewEnabled();
   const learning = isV2LearningEnabled();
   if (!learning) {
@@ -41,7 +41,7 @@ export function StudentHeader({ studentName, courses = [] }: { studentName: stri
       <div className={styles.inner}>
         <Link className={styles.brand} href="/schedule/v2" aria-label="Ace Club, my learning"><BrandLogo variant="light" className="student-brand-logo" preload /></Link>
         <Suspense fallback={<nav className={styles.nav} aria-label="Student navigation">
-          {[['quant', 'Quant'], ['verbal', 'Verbal'], ['di', 'DI']].map(([key, label]) => <Link key={key} href={`/schedule/v2?subject=${key}`} prefetch={false}>{label}</Link>)}
+          <span role="group" aria-label="Course subjects" data-subjects>{[['quant', 'Quant'], ['verbal', 'Verbal'], ['di', 'DI']].map(([key, label]) => <Link key={key} href={`/schedule/v2?subject=${key}`} prefetch={false}>{label}</Link>)}</span>
           <Link href="/schedule/v2?view=live" prefetch={false}>Live classes</Link><Link href="/mocks" prefetch={false}>Mocks</Link><Link href="/practice/v2" prefetch={false}>Practice log</Link>
         </nav>}><StudentCourseNav className={styles.nav} /></Suspense>
         <details className={styles.account}>
@@ -52,10 +52,7 @@ export function StudentHeader({ studentName, courses = [] }: { studentName: stri
           </summary>
           <div className={styles.menu}>
             <p className={styles.menuName}>{studentName}</p>
-            {courses.length > 1 && <nav aria-label="Your courses">
-              <p className={styles.menuGroup}>Your courses</p>
-              {courses.map(item => <Link key={item.href} href={item.href} aria-current={item.current ? 'page' : undefined} prefetch={false} title={item.title}>{item.title}</Link>)}
-            </nav>}
+            <nav aria-label="Learning"><Link href="/schedule/v2" prefetch={false}>Learning library</Link><Link href="/schedule/v2?view=live" prefetch={false}>My live batch</Link></nav>
             <nav aria-label="Account">
               {preview && <><Link href="/account/access" prefetch={false}>My access</Link><Link href="/courses/v2" prefetch={false}>Explore courses</Link></>}
               <Link href="/help" prefetch={false}>Help</Link>

@@ -5,11 +5,13 @@ import { isV2ContentPublishingEnabled } from '@/lib/server/v2ContentPublishing';
 import { historyPage } from '@/lib/server/v2CourseWorkspace';
 import { readStudentDirectory, type DirectoryAccess } from '@/lib/server/adminStudentDirectory';
 import styles from './students.module.css';
+import { ManualEnrollment } from './ManualEnrollment';
+import { listV2BatchDrafts } from '@/lib/server/v2Batches';
 
 const date = (value: string) => new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(value));
 function AccessCell({ access }: { access: DirectoryAccess | null }) {
   if (!access) return <span className={styles.muted}>Unavailable</span>;
-  if (access.status === 'none') return <span className={styles.muted}>No purchase</span>;
+  if (access.status === 'none') return <span className={styles.muted}>No course access</span>;
   return <span className={styles.access}><strong>{access.products.join(' + ') || 'Course'}</strong>
     <span className={styles.accessStatus} data-state={access.status}>{access.status === 'active' ? `Active · until ${date(access.expiresAt!)}` : access.status === 'revoked' ? 'Revoked' : `Expired ${date(access.expiresAt!)}`}</span></span>;
 }
@@ -21,13 +23,15 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const q = (typeof params.q === 'string' ? params.q : '').slice(0, 100).trim();
   const page = historyPage(params.page);
   const { rows, hasNext, error } = await readStudentDirectory(q, page);
+  const batches = await listV2BatchDrafts();
   const href = (number: number) => `/admin/v2/students?q=${encodeURIComponent(q)}&page=${number}`;
 
   return <div className={styles.workspace}>
     <header className={styles.header}>
       <h1 className="admin-page-title">Students</h1>
-      <p className="admin-page-subtitle">Find a student to see what they bought, when it expires and which batches they are in.</p>
+      <p className="admin-page-subtitle">Create a student, grant course access, or review their access dates and live batch.</p>
     </header>
+    <ManualEnrollment batches={batches.status === 'ready' ? batches.drafts.map(batch => ({ id: batch.id, title: batch.title, productCode: batch.productCode, live: batch.events.some(event => event.kind === 'live') })) : []} />
     <form className={styles.searchForm} action="/admin/v2/students" role="search" aria-label="Find students">
       <label htmlFor="student-search" className={styles.srOnly}>Search by name or email</label>
       <div className={styles.searchControls}>
