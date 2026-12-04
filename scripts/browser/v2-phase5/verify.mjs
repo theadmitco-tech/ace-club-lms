@@ -33,7 +33,7 @@ function editorCourses() {
     ...['quant','verbal','di'].map((productCode,n)=>({batchId:n===0?batchId:id(10+n),title:`Synthetic ${productCode}`,productCode,publicationRevision:1,sessions:sourceSessions.filter(s=>s.section===productCode),anchors:sourceSessions.filter(s=>s.section===productCode).map(s=>({...s,title:state.editorItems.find(i=>i.visible&&i.document.kind==='heading'&&i.document.targets.some(t=>t.batchId===(n===0?batchId:id(10+n))&&t.sessionKey===s.key))?.document.title??s.title}))}))];
 }
 function initial() {
-  return { obligations: [], progress: [], lastSessionKey: null, liveRegistered: false, liveEvents: [], calls: [], submissions: [], interruptOnce: false, rejectProgress: false, noRecording: false, externalRecording: false, feedbackAlreadyComplete: false, extraSessions: [], placements: [], preview: false, placedItems: [], editorItems: [], editorCalls: [], failSave:false, conflictConfirm:false, sessionCalls:[], pendingSession:false, failSessionSave:false, staleSessionList:false, courseDrafts:{} };
+  return { countCalls: [], questionCounts: {}, loggedQuestion: 0, obligations: [], progress: [], lastSessionKey: null, liveRegistered: false, liveEvents: [], calls: [], submissions: [], interruptOnce: false, rejectProgress: false, noRecording: false, externalRecording: false, feedbackAlreadyComplete: false, extraSessions: [], placements: [], preview: false, placedItems: [], editorItems: [], editorCalls: [], failSave:false, conflictConfirm:false, sessionCalls:[], pendingSession:false, failSessionSave:false, staleSessionList:false, courseDrafts:{} };
 }
 let state = initial();
 function view() {
@@ -121,7 +121,11 @@ async function test(name, run, mobile = false) {
       return route.fulfill({json:{status:'ready'}});
     }
     if(url.pathname==='/api/admin/v2/content'){
-      const {action,input}=request.postDataJSON();state.editorCalls.push({action,input});
+      const {action,input}=request.postDataJSON();
+      // Worksheet question counts are separate from resource drafts and recorded on their own.
+      if(action==='questionCounts'){state.countCalls.push({action,input});return route.fulfill({json:Object.fromEntries(input.urls.map(u=>[u,state.questionCounts[u]??null]))});}
+      if(action==='setQuestionCount'){state.countCalls.push({action,input});if(input.count<(state.loggedQuestion??0))return route.fulfill({status:400,json:{error:`Students have logged question ${state.loggedQuestion}, so this worksheet needs at least ${state.loggedQuestion} questions`}});state.questionCounts[input.url]=input.count;return route.fulfill({json:{url:input.url,count:input.count}});}
+      state.editorCalls.push({action,input});
       if(action==='workspace')return route.fulfill({json:{items:state.editorItems,courses:editorCourses()}});
       if(action==='save'&&state.failSave){state.failSave=false;return route.fulfill({status:503,json:{error:'Synthetic save interruption'}});}
       if(action==='confirm'&&state.failConfirm){state.failConfirm=false;return route.fulfill({status:503,json:{error:'Synthetic confirmation interruption'}});}
@@ -327,6 +331,21 @@ async function runTests() {
   const errorId=await url.getAttribute('aria-describedby');assert.match(await page.locator(`[id="${errorId}"]`).innerText(),/valid web address/);assert.equal(await page.getByRole('alert').getByText(/checking the connection/).count(),0);assert.equal(state.editorCalls.length,0);
   await url.fill('https://example.test/reading');assert.equal(await url.getAttribute('aria-invalid'),null);state.failSave=true;await save.click();await page.getByText('Synthetic save interruption',{exact:true}).waitFor();assert.equal(await url.inputValue(),'https://example.test/reading');await save.click();await page.getByText('Draft saved.',{exact:false}).waitFor();const saves=state.editorCalls.filter(call=>call.action==='save');assert.equal(saves.length,2);assert.equal(saves[0].input.requestId,saves[1].input.requestId);
  },true);
+ await test('Worksheet question count is set from the resource editor and protects logged questions',async page=>{
+  const url=sourceSessions[0].content.materials[0].url;
+  await page.goto(origin+'/admin/v2/content');await page.getByRole('button',{name:'Edit Practice worksheet',exact:true}).click();
+  const field=page.getByLabel('Number of questions',{exact:true});await page.getByText('Not set yet.',{exact:false}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Save count',exact:true}).isDisabled(),true);
+  await field.fill('30');await page.getByRole('button',{name:'Save count',exact:true}).click();
+  await page.getByText('Saved. Students log 30 questions for this worksheet.',{exact:true}).waitFor();assert.equal(state.questionCounts[url],30);
+  state.loggedQuestion=12;await field.fill('10');await field.press('Enter');
+  await page.getByRole('alert').filter({hasText:'Students have logged question 12'}).waitFor();assert.equal(state.questionCounts[url],30);
+  assert.equal(state.editorCalls.some(c=>c.action==='save'),false,'saving a count never saves the resource draft');
+  await page.reload();await page.getByRole('button',{name:'Edit Practice worksheet',exact:true}).click();
+  await until(async()=>assert.equal(await page.getByLabel('Number of questions',{exact:true}).inputValue(),'30'));
+  await page.goto(origin+'/admin/v2/content');await page.getByRole('button',{name:'Edit Preparation reading',exact:true}).click();
+  assert.equal(await page.getByLabel('Number of questions',{exact:true}).count(),0,'readings have no question count');
+ });
  await test('Upload validation focuses the file field and preserves a protected existing source',async page=>{
   await page.goto(origin+'/admin/v2/content');await page.getByRole('button',{name:'Edit Practice worksheet',exact:true}).click();await page.getByRole('button',{name:'Upload a file',exact:true}).click();
   const file=page.getByLabel('Private file',{exact:false});await file.setInputFiles({name:'invalid.txt',mimeType:'text/plain',buffer:Buffer.from('Synthetic unsupported file')});

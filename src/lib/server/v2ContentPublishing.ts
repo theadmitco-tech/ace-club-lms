@@ -21,6 +21,14 @@ export async function contentOperation(action: string, input: Record<string, unk
     name='v2_content_scope';args={p_id:input.id,p_revision:input.revision,p_action:input.action};
   } else if (action === 'confirm' && id && revision && isV2MeetingBatchId(input.requestId) && typeof input.fingerprint==='string' && /^[a-f0-9]{64}$/.test(input.fingerprint) && ['publish','unpublish','delete'].includes(String(input.action))) {
     name='publish_v2_content_item';args={p_id:input.id,p_revision:input.revision,p_action:input.action,p_request_id:input.requestId,p_fingerprint:input.fingerprint};
+  } else if (action === 'questionCounts' && Array.isArray(input.urls) && input.urls.length <= 500 && input.urls.every(u => typeof u === 'string' && u.length > 0 && u.length <= 2048)) {
+    name='get_v2_worksheet_question_counts';args={p_urls:input.urls};
+  } else if (action === 'setQuestionCount' && typeof input.url === 'string' && input.url.length > 0 && input.url.length <= 2048 && typeof input.title === 'string'
+    && Number.isInteger(input.count) && Number(input.count) >= 1 && Number(input.count) <= 300) {
+    const {data,error}=await (await createClient()).rpc('set_v2_worksheet_question_count',{p_url:input.url,p_title:input.title.slice(0,200),p_count:input.count});
+    // The database explains a count below a logged question; other failures stay generic.
+    if(error) throw new Error(/logged question \d+/.test(error.message ?? '') ? error.message : 'The question count could not be saved. Check Admin access and try again.');
+    return data;
   } else throw new Error('The content request is invalid.');
   const {data,error}=await (await createClient()).rpc(name,args);
   if(error?.code==='PT409' || error?.code==='40001') throw new ContentConflictError();

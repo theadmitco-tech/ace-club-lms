@@ -165,3 +165,15 @@
 .draftResourceList li{display:grid;gap:2px;padding:10px 12px;border:1px solid #dce5df;border-radius:8px;min-width:0}
 .draftResourceList small{color:#596b61;overflow-wrap:anywhere}
 .draftNotice small{font-weight:400;color:#56665d}
+
+/* Worksheet question count. */
+.questionCount { display: grid; gap: 6px; }
+.questionCount > label { font-weight: 600; }
+.questionCount > div { display: flex; gap: 8px; align-items: center; }
+.questionCount input { width: 110px; }
+.questionCount button { min-height: 40px; padding: 8px 14px; border: 1px solid #c9d6ce; border-radius: 8px; background: #fff; color: #245d47; font: inherit; font-weight: 600; cursor: pointer; }
+.questionCount button:disabled { color: #8a968f; cursor: not-allowed; }
+.questionCount small { color: #5b6b62; }
+.questionCount p { margin: 0; font-size: 14px; }
+.questionCount p[data-kind="ok"] { color: #245d47; }
+.questionCount p[data-kind="error"] { color: #9b2c2c; }
