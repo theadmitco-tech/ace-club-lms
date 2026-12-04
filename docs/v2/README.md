@@ -1,35 +1,48 @@
-# Ace Club LMS V2 — Planning Review
+# Ace Club LMS V2 — Delivery index
 
-Status: Draft
+Status: Active
 Owner: Product owner and Engineering
-Last updated: 1 October 2026
+Last updated: 25 October 2026
 
-This folder contains planning material for the next major product version after the MVP. It is separate from `docs/pilot-v2/`, which describes the unrelated Version 1.2 initiative.
+V2 is separate from the older MVP/Pilot V2 initiative. Preserve signed historical
+evidence and existing Student access while developing the new product model.
 
-## Review entry point
+## Current work
 
-Start with [Product and Business Decisions](review/product-and-business-decisions.md). It is intentionally formatted for inline comments and decision-by-decision sign-off.
+This branch contains the **Phase 2 Admin foundation**, reconciled with the
+squash-merged Phase 1 baseline on `codex/v2-integration` at
+`6447f5b5cae0b868de5f98d123c5af5b1c414bd6` (PR #23).
 
-The implementation contract is [Acceptance Criteria](review/acceptance-criteria.md). It converts the reviewed product direction into testable outcomes for the intern and engineering review.
+Review branch: `intern/v2-phase-2-review`, Draft PR #24. Review is paused for the
+[25 October course-model correction](decisions/course-model-correction-2026-10-25.md).
+Start with the [correction evidence](phase-2/evidence/course-model-correction-2026-10-25.md)
+and [Phase 2 implementation status](phase-2/README.md).
 
-The delivery sequence is [Product Roadmap](review/product-roadmap.md). It divides the work into reviewable phases with explicit exit gates.
+The corrected local candidate contains complete Quant, Verbal and DI offering
+structures plus Full Course, optional live scheduling, private session content,
+Admin recovery, enrolled-batch schedules and offline content-preservation/mapping
+tools. Protected Student content publishing remains incomplete. The previous
+reconciliation at `c67cfe7` is historical evidence; its green Preview does not
+validate the correction. The earlier correction at `0f71843` is on PR #24. The supplemental
+[Admin checklist alignment](phase-2/evidence/owner-checklist-alignment-2026-10-25.md)
+requires its own updated Preview verification. Use the final handoff for the exact candidate and
+its own CI/Preview status.
 
-## Confirmed direction so far
+Phase 1 staging migration is complete and must not be rerun. Phase 2 migrations,
+hosted acceptance and Production changes are not authorized by reconciliation.
+The [Phase 1 report](phase-1/completion-report.md) retains the dependency's history.
 
-- V2 is online-first with two product types: Full Batch and Crash Course.
-- Full Batch includes Quant, Verbal, and DI together.
-- Crash Courses are available for Quant, Verbal, and DI individually.
-- Access lasts six months.
-- Recordings are mandatory; students may attend live Google Meet classes, watch recordings, or mix both.
-- Crash Courses are approximately one week; Full Batch is approximately eight weeks.
-- Crash Course live batches and schedules are published by Admins when available; students can use recordings when no live batch is available.
-- The LMS publishes the live schedule; it does not manage live attendance.
-- One shared recording set serves all eligible students.
-- Admins can publish reading material at the top of a topic course, before a video, or after a video.
-- Admins can publish or update that material whenever needed, with an Admin preview before publishing.
-- Website registration and payment should require minimal Admin intervention.
-- Existing MVP Admin and Student login separation remains.
+## Requirements and decisions
 
-## Reference
+The [decision register](decisions/README.md) preserves the supplied approval
+record, source checksums and delivery/reporting requirements. Approved rows
+supersede conflicting older plans; Pending and Deferred items remain gated.
+The subsequent [expiry confirmation](decisions/phase-1-expiry-confirmation-2026-10-20.md)
+confirms that access is denied after six months while purchase history remains.
 
-The pre-read direction is informed by the separate Maths Simplified project, especially its Notion-to-frontend contract: Notion is an authoring source, while the student experience is a controlled, structured frontend.
+The [original product decisions](review/product-and-business-decisions.md),
+[acceptance criteria](review/acceptance-criteria.md) and
+[roadmap](review/product-roadmap.md) remain references for non-conflicting scope.
+Phase 2 batch selection and Phase 3 upgrade/payment decisions are separate from
+Phase 1 acceptance. No database migration, Production operation or modification
+of existing student/course records is authorized by this index.

@@ -1,0 +1,5 @@
+Phase 7 preparation now covers the combined Phase 3 payment and Admin/Student source baseline. The source inventory contains 20 migrations in dependency order, and the metadata-only preflight includes payment tables, PUBLIC execution privileges and capacity/sign-up triggers. Local PostgreSQL coverage exercises absent and installed combined schemas without persistent changes.
+
+Razorpay Test Mode is selected and the Phase 3 staging schema is reconciled. Provider-backed checkout, webhook and OAuth acceptance, final Phase 6 sign-off, Production runtime enablement, Production schema reconciliation and restore/rollback rehearsal remain outstanding. The current V2 runtime rejects Production. No Production configuration, migration, data, deployment, domain or payment action is performed.
+
+The preparation remains unapproved for execution. Source hashes are pinned to the reviewed baseline, and the final release SHA requires separate acceptance and authorization. The owner staging handoff and release documentation identify the exact remaining work without treating local tests as hosted acceptance.

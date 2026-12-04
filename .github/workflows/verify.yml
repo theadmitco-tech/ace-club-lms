@@ -1,0 +1,77 @@
+name: Verify
+
+on:
+  pull_request:
+    branches: [main, codex/v2-integration]
+  push:
+    branches: [main, codex/v2-integration, intern/v2-phase-2-review, intern/v2-phase-3-integration-review, intern/v2-phase-4-review, intern/v2-phase-5-review, intern/v2-phase-6-review, intern/v2-phase-7-review, intern/v2-admin-workflow-review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint -- --max-warnings=0
+
+  test-build:
+    name: Tests and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Locate disposable PostgreSQL tools
+        shell: bash
+        run: |
+          pg_tools_dir="$(pg_config --bindir)"
+          test -x "$pg_tools_dir/initdb"
+          test -x "$pg_tools_dir/pg_ctl"
+          test -x "$pg_tools_dir/psql"
+          echo "$pg_tools_dir" >> "$GITHUB_PATH"
+          "$pg_tools_dir/postgres" --version
+      # The database suite creates its own cluster with TCP disabled.
+      # No Supabase credentials, app server, shared DB, or deployment is used.
+      - run: npm run test:v2:phase1
+      - run: npm run test:v2:phase2
+      - run: npm run test:v2:phase3
+      - run: node --test scripts/phase3/recovery.test.mjs scripts/phase3/activation.test.mjs scripts/phase3/local-review.test.mjs
+      - name: Verify isolated payment acceptance tools
+        run: node --test scripts/phase3/hosted-fixtures.test.mjs scripts/phase3/hosted-qa.test.mjs scripts/phase3/hosted-accounts.test.mjs scripts/phase3/verify-hosted-payments.test.mjs scripts/phase3/check-hosted-readiness.test.mjs
+      - run: npm run test:v2:phase4
+      - run: npm run test:v2:phase5
+      - run: npm run test:v2:phase6
+      - run: node --test scripts/admin-student-access.test.mjs scripts/admin-resource-order.test.mjs scripts/admin-resource-rows.test.mjs scripts/auth-session-refresh.test.mjs
+      - run: node --test scripts/course-readmes.test.mjs scripts/session-deletion.test.mjs scripts/admin-session-actions.test.mjs scripts/session-order.test.mjs
+      - run: npm run test:v2:phase7
+      - name: Rehearse synthetic database recovery
+        run: node --test scripts/phase7/recovery-rehearsal.test.mjs
+      - run: node --test scripts/deployment-environment.test.mjs
+      - run: ./node_modules/.bin/tsc --noEmit --incremental false
+      - run: npm run build
+      - name: Verify the locked installation leaves manifests unchanged
+        run: git diff --exit-code -- package.json package-lock.json

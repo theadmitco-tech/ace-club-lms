@@ -1,6 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { clearDraftRecovery } from '@/lib/draftRecovery';
 import type { Session } from '@supabase/supabase-js';
 import { User, Toast } from '@/lib/types';
 import { createClient, hasSupabaseConfig } from '@/utils/supabase/client';
@@ -72,12 +73,15 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string)
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isSupabaseConfigured = hasSupabaseConfig();
   const [user, setUser] = useState<User | null>(null);
+  const userIdRef = useRef<string | null>(null);
+  useEffect(() => { userIdRef.current = user?.id ?? null; }, [user]);
   const [isLoading, setIsLoading] = useState(isSupabaseConfigured);
   const [toasts, setToasts] = useState<Toast[]>([]);
   // Use a stable reference for the Supabase client to prevent lock contention
   const [supabase] = useState(() => isSupabaseConfigured ? createClient() : null);
 
-  const loadUserFromSession = useCallback(async (session: Session | null) => {
+  // keepOnError: a background refresh keeps the signed-in person if the profile request itself fails.
+  const loadUserFromSession = useCallback(async (session: Session | null, keepOnError = false) => {
     if (!supabase) return;
 
     if (!session?.user) {
@@ -99,6 +103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (error) {
       console.warn('Profile fetch failed.', error);
+      if (keepOnError) return;
     }
 
     setUser(null);
@@ -139,20 +144,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Listen for auth state changes (login/logout/magic link click)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') {
+        try { clearDraftRecovery(window.sessionStorage); } catch { /* Storage disabled. */ }
         setUser(null);
         setIsLoading(false);
         return;
       }
 
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-        setIsLoading(true);
+        // Returning to the tab and hourly token refreshes re-announce the same signed-in person.
+        // Refresh their profile quietly so open pages (and unsaved edits) stay mounted.
+        const sameUser = !!session?.user?.id && session.user.id === userIdRef.current;
+        if (!sameUser) setIsLoading(true);
         window.setTimeout(() => {
-          loadUserFromSession(session)
+          loadUserFromSession(session, sameUser)
             .catch((error) => {
               console.error('Failed to sync auth profile:', error);
-              setUser(null);
+              if (!sameUser) setUser(null);
             })
-            .finally(() => setIsLoading(false));
+            .finally(() => { if (!sameUser) setIsLoading(false); });
         }, 0);
       }
     });
@@ -188,6 +197,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+    try { clearDraftRecovery(window.sessionStorage); } catch { /* Storage disabled. */ }
   }, [supabase]);
 
   const addToast = useCallback((type: Toast['type'], message: string) => {

@@ -1,4 +1,6 @@
+import { v2LegacyOrdersBlocked } from '@/lib/v2PaymentMode';
 import { NextRequest, NextResponse } from 'next/server';
+import { getErrorMessage } from '@/lib/errorMessage';
 import {
   createRazorpayOrder,
   getSeatCounts,
@@ -7,6 +9,7 @@ import {
 } from '@/lib/registration';
 
 export async function POST(request: NextRequest) {
+  if (v2LegacyOrdersBlocked(process.env)) return NextResponse.json({ error: 'Use the current course checkout to register.' }, { status: 410, headers: { 'Cache-Control': 'no-store' } });
   try {
     const body = await request.json();
     const parsed = validateRegistrationInput({
@@ -103,8 +106,8 @@ export async function POST(request: NextRequest) {
         },
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Create Razorpay order failed:', error);
-    return NextResponse.json({ error: error.message || 'Failed to create payment order.' }, { status: 500 });
+    return NextResponse.json({ error: getErrorMessage(error, 'Failed to create payment order.') }, { status: 500 });
   }
 }

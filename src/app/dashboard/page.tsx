@@ -1,8 +1,13 @@
 import Link from 'next/link';
+import { isV2Phase1PreviewEnabled } from '@/lib/server/v2Phase1Feature';
+import previewStyles from '@/components/student/studentPreview.module.css';
 import { PortalResourceCard } from '@/components/student/PortalResourceCard';
 import { ResourceCard } from '@/components/student/ResourceCard';
+import { LearningResume } from '@/components/student/LearningResume';
 import { StudentHeader } from '@/components/student/StudentHeader';
 import { requirePortalRole } from '@/lib/server/portalAuthorization';
+import { isV2LearningEnabled } from '@/lib/server/v2LearningFeature';
+import { redirect } from 'next/navigation';
 import { loadStudentTimeline } from '@/lib/server/studentTimeline';
 import {
   formatProgrammeDateTime,
@@ -18,12 +23,15 @@ import {
 import './dashboard.css';
 
 export default async function DashboardPage() {
+  const preview = isV2Phase1PreviewEnabled();
   const identity = await requirePortalRole('student');
+  // With the learning library on, students land on their course; mocks have their own page.
+  if (isV2LearningEnabled()) redirect('/schedule/v2');
   const result = await loadStudentTimeline(identity.id);
 
   if (result.status === 'failed') {
     return (
-      <div className="student-page">
+      <div className={preview ? `student-page ${previewStyles.preview}` : 'student-page'}>
         <StudentHeader studentName={result.studentName} />
         <main className="student-main">
           <section className="student-state student-state-error" role="alert">
@@ -41,13 +49,13 @@ export default async function DashboardPage() {
 
   if (!timeline.course) {
     return (
-      <div className="student-page">
+      <div className={preview ? `student-page ${previewStyles.preview}` : 'student-page'}>
         <StudentHeader studentName={studentName} />
         <main className="student-main">
           <section className="student-state">
             <span className="state-kicker">No course assigned</span>
             <h1>Your course will appear here</h1>
-            <p>You are signed in, but no cohort is assigned to your account. Contact the programme team if you expected access.</p>
+            <p>You are signed in, but no cohort is assigned to your account. Contact the programme team if you expected access.</p>{preview && <nav className={previewStyles.workspaceLinks} aria-label="Course shortcuts"><Link href="/courses/v2" prefetch={false}>Explore courses</Link><Link href="/account/access" prefetch={false}>Check my access</Link></nav>}
           </section>
         </main>
       </div>
@@ -72,7 +80,7 @@ export default async function DashboardPage() {
   const firstName = studentName.split(/\s+/)[0];
 
   return (
-    <div className="student-page">
+    <div className={preview ? `student-page ${previewStyles.preview}` : 'student-page'}>
       <StudentHeader studentName={studentName} />
       <main className="student-main">
         <div className="student-container">
@@ -82,12 +90,14 @@ export default async function DashboardPage() {
               <h1>Welcome back, {firstName}</h1>
               <p>See what is available now, what happens next, and where you are in the programme.</p>
             </div>
-            <div className="programme-position" aria-label={crashCourse ? 'Crash course' : `Current programme week ${currentWeek}`}>
+            <div className="programme-position" aria-label={crashCourse ? 'Course schedule' : `Current programme week ${currentWeek}`}>
               <span>Programme position</span>
-              <strong>{crashCourse ? 'Crash course' : `Week ${currentWeek}`}</strong>
+              <strong>{crashCourse ? 'Course schedule' : `Week ${currentWeek}`}</strong>
             </div>
           </header>
 
+          {preview && <LearningResume ownerId={identity.id} sessions={sessions.map(({ id, title }) => ({ id, title }))} />}
+          {preview && <nav className={previewStyles.workspaceLinks} aria-label="Learning shortcuts"><Link href="/resources">Recordings &amp; materials</Link><Link href="/schedule">Your schedule</Link><Link href="/account/access" prefetch={false}>Course access</Link></nav>}
           <section className="home-summary-grid" aria-label="Course summary">
             <article className="home-summary-card">
               <span className="student-eyebrow">Next event</span>

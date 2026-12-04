@@ -4,9 +4,16 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "review:local": "node scripts/phase3/local-review.mjs",
     "prebuild": "node scripts/validate-deployment-env.mjs",
     "build": "next build",
     "start": "next start",
+    "test:v2:phase1": "node scripts/verify-v2-phase1.mjs",
+    "test:v2:browser": "node scripts/browser/v2-phase2/verify.mjs",
+    "test:v2:phase2": "node scripts/verify-v2-phase2.mjs",
+    "test:v2-products": "node --test scripts/v2-product-entitlements.test.mjs",
+    "test:v2-readers": "node --test scripts/v2-product-readers.test.mjs",
+    "test:release-safety": "node --test scripts/release-safety.test.mjs",
     "test:recommendations": "node --experimental-strip-types --test scripts/student-timeline-recommendations.test.mjs",
     "test:session-materials": "node --experimental-strip-types --test scripts/session-material-files.test.mjs",
     "test:templates": "node --experimental-strip-types --test scripts/course-template-validation.test.mjs",
@@ -19,7 +26,16 @@
     "question-bank:dry-run": "node scratch/import_question_bank_csv.js --dry-run",
     "worksheets:convert": "node scratch/convert_worksheet_pdfs.js",
     "worksheets:dry-run": "node scratch/convert_worksheet_pdfs.js --dry-run",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:v2:phase1:browser": "node scripts/browser/v2-phase1/verify.mjs",
+    "test:v2:phase4": "node scripts/verify-v2-phase4.mjs",
+    "test:v2:phase4:browser": "node scripts/browser/v2-phase4/verify.mjs",
+    "test:v2:phase5": "node scripts/verify-v2-phase5.mjs",
+    "test:v2:phase5:browser": "node scripts/browser/v2-phase5/verify.mjs",
+    "test:v2:phase6": "node scripts/verify-v2-phase6.mjs",
+    "test:v2:phase7": "node --test scripts/phase7/preflight.test.mjs",
+    "test:v2:phase3": "node --test scripts/v2-sales-catalogue-database.test.mjs scripts/v2-checkout-database.test.mjs scripts/v2-checkout-server.test.mjs",
+    "test:v2:phase3:browser": "node scripts/browser/v2-phase3/verify.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -32,6 +48,8 @@
     "notion-client": "^7.10.0",
     "prismjs": "^1.30.0",
     "react": "19.2.4",
+    "react-aria-components": "1.22.1",
+    "react-day-picker": "9.14.0",
     "react-dom": "19.2.4",
     "react-notion-x": "^7.10.0"
   },
@@ -41,6 +59,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
+    "playwright-core": "1.58.2",
     "typescript": "^5"
   }
 }
