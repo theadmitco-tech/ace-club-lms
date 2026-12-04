@@ -47,7 +47,7 @@ test('live page authorizes the Admin before loading and hands the published batc
  let roleChecks=0;const reads=[];
  const Page=load('src/app/admin/v2/batches/[batchId]/live/page.tsx',{
   'react/jsx-runtime':{jsx,jsxs:jsx},'next/link':{default:'a'},'next/navigation':{notFound(){throw Error('unexpected notFound')}},
-  '@/lib/server/v2LearningFeature':{isV2LearningEnabled:()=>true},'@/lib/server/v2Learning':{readV2LiveMappings:async()=>{reads.push('mappings');return [];}},
+  '@/lib/server/v2LearningFeature':{isV2LearningEnabled:()=>true},'@/lib/server/v2Learning':{readV2LiveMappings:async()=>{reads.push('mappings');return [];}},'@/lib/server/v2SeatLimits':{getV2BatchSeatLimit:async()=>({limit:12,taken:3})},
   '@/lib/server/v2Publications':{listV2BatchPublications:async()=>{reads.push('publications');return {status:'ready',publications:[{...publication,state:'published',title:'Quant batch'}]};}},
   './LiveOperations':{default:'operations-component'},
   '@/lib/server/portalAuthorization':{requirePortalRole:async role=>{assert.equal(role,'admin');assert.equal(reads.length,0);roleChecks++;return {id:'synthetic-admin'}}},
@@ -57,6 +57,6 @@ test('live page authorizes the Admin before loading and hands the published batc
  });
  const tree=await Page({params:Promise.resolve({batchId})});
  const [panel]=nodes(tree,x=>x.type==='operations-component');
- assert.equal(panel.props.publication.batchId,batchId);assert.equal(panel.props.seatLimit,8);assert.equal(panel.props.mappingsAvailable,true);
+ assert.equal(panel.props.publication.batchId,batchId);assert.equal(panel.props.seatLimit,12,'the batch\'s own seat limit');assert.equal(panel.props.mappingsAvailable,true);
  assert.equal(roleChecks,1);assert.deepEqual(reads.sort(),['mappings','operations','publications']);
 });
