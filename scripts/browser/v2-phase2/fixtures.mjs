@@ -148,15 +148,15 @@ const handlers = {
     Object.assign(question, { status: input.p_status, time_taken_seconds: input.p_time_taken_seconds, comment: input.p_comment, updated_at: new Date().toISOString() });
     return { data: question, error: null };
   },
-  listV2TemplateDrafts: (state) => state.readError ? { status: 'error' } : { status: 'ready', templates: state.templates },
+  listV2TemplateDrafts: (state) => state.readError ? { status: 'unavailable', templates: [] } : { status: 'ready', templates: state.templates },
   fixtureBatchArchives: (state) => state.archives ?? [],
   fixtureArchiveBatch: (state, input) => {
     state.archives = [{batchId: input.batchId,revision:input.revision+1,archived:input.archived}];
     state.publications = state.publications.map(p=>p.batchId===input.batchId?{...p,state:'unpublished',revision:p.revision+1}:p);
     return {error:null};
   },
-  listV2BatchDrafts: (state) => state.readError ? { status: 'error' } : { status: 'ready', drafts: state.drafts },
-  listV2BatchPublications: (state) => state.readError ? { status: 'error' } : { status: 'ready', publications: state.publications },
+  listV2BatchDrafts: (state) => state.readError ? { status: 'unavailable', drafts: [] } : { status: 'ready', drafts: state.drafts },
+  listV2BatchPublications: (state) => state.readError ? { status: 'unavailable', publications: [] } : { status: 'ready', publications: state.publications },
   readV2MeetingDraft: (state, batchId) => ({ status: 'ready', draft: {
     batch: state.drafts.find((item) => item.id === batchId), revision: state.meetings[batchId]?.revision ?? 0,
     links: state.meetings[batchId]?.links ?? state.drafts.find((item) => item.id === batchId).events
