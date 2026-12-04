@@ -50,6 +50,7 @@ vercel.com → `ace-club-lms` → Settings → Environment Variables. Each one: 
 | `V2_SUPPORT_EMAIL` and/or `V2_SUPPORT_PHONE` | Programme support contact | Without one, Help shows WhatsApp |
 
 - [ ] No `V2_CHECKOUT_TEST_ENABLED` or `V2_RAZORPAY_TEST_*` variable is set for Production (Preview only).
+- [ ] The three `V2_TALLY_*` / `V2_FEEDBACK_LINK_SECRET` variables are ticked for **Preview as well as Production**, so Previews show the Tally form too. Without them a deployment falls back to the built-in feedback form.
 
 Every Vercel build checks these first and stops with a plain message if a combination is wrong; it never prints values.
 
