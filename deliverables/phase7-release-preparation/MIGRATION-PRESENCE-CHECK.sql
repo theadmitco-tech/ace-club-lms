@@ -40,11 +40,12 @@ with marker(n, version, kind, name) as (values
   (29, '20261204100000', 'rerunnable', 'set_v2_worksheet_question_count'),
   (30, '20261204110000', 'function', 'set_v2_batch_seat_limit')
 ), checked as (
-  select n, version, kind, name, case
-    when kind in ('function', 'rerunnable') then exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = name)
-    when kind = 'bucket' then exists (select 1 from storage.buckets b where b.id = name)
+  -- Every reference is qualified: storage.buckets has its own "name" column.
+  select m.n, m.version, m.kind, m.name, case
+    when m.kind in ('function', 'rerunnable') then exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = m.name)
+    when m.kind = 'bucket' then exists (select 1 from storage.buckets b where b.id = m.name)
   end as present
-  from marker
+  from marker m
 )
 select n, version, coalesce(name, '(replaces earlier functions)') as marker,
   case when present is null then 'with neighbours' when kind = 'rerunnable' then (case when present then 'PRESENT (safe to re-run)' else 'missing (safe to re-run)' end) when present then 'PRESENT' else 'missing' end as status,
