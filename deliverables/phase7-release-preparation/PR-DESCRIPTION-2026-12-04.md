@@ -48,7 +48,9 @@ Not yet exercised: a real Live payment (planned as one low-value purchase and re
 
 1. Merge with `V2_PRODUCTION_RELEASE_ENABLED=false`; confirm the existing site.
 2. Apply missing migrations after the backup and preflight review.
-3. Switch V2 on with Live checkout off; smoke test; switch Live checkout on; one purchase and refund.
+3. Switch V2 on (master switch and the five feature flags together) with Live checkout off; smoke test; switch Live checkout on; one purchase and refund.
+
+The Production build refuses V2 feature flags set to `true` while `V2_PRODUCTION_RELEASE_ENABLED=false`, so the flags stay `false` or unset at merge.
 
 Rollback: `V2_PRODUCTION_RELEASE_ENABLED=false` and redeploy hides V2; `V2_CHECKOUT_NEW_ORDERS_PAUSED=true` stops new orders only; promoting the previous Production deployment restores the earlier build.
 

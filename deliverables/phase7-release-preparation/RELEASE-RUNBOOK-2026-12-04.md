@@ -81,7 +81,7 @@ Production scope only. Values are entered privately and never pasted into chat, 
 | `V2_PRODUCTION_RELEASE_ENABLED` | `false` for now |
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://owmlxsnzogfapotmjrqk.supabase.co` |
 | `NEXT_PUBLIC_SITE_URL` | `https://aceclub.theadmitco.com` |
-| `V2_TEMPLATE_AUTHORING_ENABLED`, `V2_BATCH_AUTHORING_ENABLED`, `V2_STUDENT_SCHEDULE_ENABLED`, `V2_LEARNING_DELIVERY_ENABLED`, `V2_CONTENT_PUBLISHING_ENABLED` | `true` |
+| `V2_TEMPLATE_AUTHORING_ENABLED`, `V2_BATCH_AUTHORING_ENABLED`, `V2_STUDENT_SCHEDULE_ENABLED`, `V2_LEARNING_DELIVERY_ENABLED`, `V2_CONTENT_PUBLISHING_ENABLED` | `false` (or unset) until switch-on. The Production build refuses any of them set to `true` while the master switch is `false`. |
 | `V2_INDIVIDUAL_UPGRADE_POLICY` | Same value as staging |
 | `V2_CHECKOUT_LIVE_ENABLED` | `false` for now |
 | `V2_RAZORPAY_LIVE_KEY_ID`, `V2_RAZORPAY_LIVE_KEY_SECRET`, `V2_RAZORPAY_LIVE_WEBHOOK_SECRET` | Live values |
@@ -107,7 +107,7 @@ Production does not serve files stored in the staging bucket, by design. Before 
 
 - [ ] Open a pull request from the candidate branch into `main`, review the diff, and merge. Merging deploys Production automatically; V2 stays hidden because the switch is off.
 - [ ] Confirm the existing site still works on `https://aceclub.theadmitco.com` (sign-in, an existing student page).
-- [ ] Set `V2_PRODUCTION_RELEASE_ENABLED=true` (Live checkout still off) and redeploy Production.
+- [ ] Set `V2_PRODUCTION_RELEASE_ENABLED=true` **and** the five V2 feature flags to `true` together (Live checkout still off), then redeploy Production once.
 - [ ] Smoke test with one internal account: catalogue, course page, a reading, Practice log, Admin course content and batches.
 - [ ] Set `V2_CHECKOUT_LIVE_ENABLED=true` and redeploy. Make one low-value real purchase with an internal account, confirm access, then refund it in Razorpay and record the payment ID.
 - [ ] Announce to students.
@@ -116,7 +116,7 @@ Production does not serve files stored in the staging bucket, by design. Before 
 
 | Problem | Action | Effect |
 |---|---|---|
-| Anything wrong with V2 | Set `V2_PRODUCTION_RELEASE_ENABLED=false`, redeploy | V2 disappears; existing site unchanged |
+| Anything wrong with V2 | Set `V2_PRODUCTION_RELEASE_ENABLED=false` **and** the five feature flags to `false`, redeploy | V2 disappears; existing site unchanged |
 | Payments only | Set `V2_CHECKOUT_NEW_ORDERS_PAUSED=true`, redeploy | New orders refused; paid orders still confirm |
 | Application broken | Vercel → Deployments → promote the previous Production deployment | Previous build serves again; the added database objects are unused by it |
 | Database damaged | Restore the backup from step 2 | Last resort; data after the backup time is lost |

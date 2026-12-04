@@ -33,11 +33,11 @@ vercel.com → `ace-club-lms` → Settings → Environment Variables. Each one: 
 | `V2_PRODUCTION_RELEASE_ENABLED` | `false` | Turned on later |
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://owmlxsnzogfapotmjrqk.supabase.co` | Check existing value matches |
 | `NEXT_PUBLIC_SITE_URL` | `https://aceclub.theadmitco.com` | Check existing value matches |
-| `V2_TEMPLATE_AUTHORING_ENABLED` | `true` | |
-| `V2_BATCH_AUTHORING_ENABLED` | `true` | |
-| `V2_STUDENT_SCHEDULE_ENABLED` | `true` | |
-| `V2_LEARNING_DELIVERY_ENABLED` | `true` | |
-| `V2_CONTENT_PUBLISHING_ENABLED` | `true` | |
+| `V2_TEMPLATE_AUTHORING_ENABLED` | `false` | Turned on with the master switch |
+| `V2_BATCH_AUTHORING_ENABLED` | `false` | Turned on with the master switch |
+| `V2_STUDENT_SCHEDULE_ENABLED` | `false` | Turned on with the master switch |
+| `V2_LEARNING_DELIVERY_ENABLED` | `false` | Turned on with the master switch |
+| `V2_CONTENT_PUBLISHING_ENABLED` | `false` | Turned on with the master switch |
 | `V2_INDIVIDUAL_UPGRADE_POLICY` | Same as the Preview value | Copy from Preview |
 | `V2_CHECKOUT_LIVE_ENABLED` | `false` | Turned on last |
 | `V2_CHECKOUT_NEW_ORDERS_PAUSED` | `false` | |
@@ -76,7 +76,7 @@ Razorpay Dashboard in **Live** mode.
 
 - [ ] GitHub → open the pull request into `main` (description prepared) → merge. Production redeploys with V2 hidden.
 - [ ] Existing site still works.
-- [ ] `V2_PRODUCTION_RELEASE_ENABLED` → `true`; Deployments → Redeploy Production; smoke test with one internal account.
+- [ ] `V2_PRODUCTION_RELEASE_ENABLED` and the five feature flags → `true` together; Deployments → Redeploy Production; smoke test with one internal account. (The build refuses feature flags set to `true` while the master switch is `false`.)
 - [ ] Course content uploaded in Production Admin and batches published.
 - [ ] `V2_CHECKOUT_LIVE_ENABLED` → `true`; redeploy; one low-value real purchase, then refund it in Razorpay.
 
