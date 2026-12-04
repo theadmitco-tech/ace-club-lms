@@ -2,6 +2,8 @@
 -- Migrations applied through the SQL Editor are not recorded in the Supabase migration ledger,
 -- so each is identified by an object it first introduces. Five migrations only replace functions
 -- created earlier and have no object of their own; they are reported as "with neighbours".
+-- Migration 29 is idempotent (it replaces its own functions and inserts its one row only when
+-- absent), and it was applied to Production early on 4 December, so it never changes the decision.
 -- Nothing is written; the transaction is rolled back.
 rollback;
 begin read only;
@@ -35,20 +37,20 @@ with marker(n, version, kind, name) as (values
   (26, '20261128100000', 'function', 'update_my_v2_worksheet_log'),
   (27, '20261128110000', 'function', 'get_my_v2_live_schedule'),
   (28, '20261128120000', 'function', 'consume_v2_payment_request'),
-  (29, '20261204100000', 'function', 'set_v2_worksheet_question_count'),
+  (29, '20261204100000', 'rerunnable', 'set_v2_worksheet_question_count'),
   (30, '20261204110000', 'function', 'set_v2_batch_seat_limit')
 ), checked as (
   select n, version, kind, name, case
-    when kind = 'function' then exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = name)
+    when kind in ('function', 'rerunnable') then exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = name)
     when kind = 'bucket' then exists (select 1 from storage.buckets b where b.id = name)
   end as present
   from marker
 )
 select n, version, coalesce(name, '(replaces earlier functions)') as marker,
-  case when present is null then 'with neighbours' when present then 'PRESENT' else 'missing' end as status,
+  case when present is null then 'with neighbours' when kind = 'rerunnable' then (case when present then 'PRESENT (safe to re-run)' else 'missing (safe to re-run)' end) when present then 'PRESENT' else 'missing' end as status,
   case
-    when (select bool_and(not present) from checked where present is not null) then 'All markers missing: apply all 30 in order.'
-    when (select bool_and(present) from checked where present is not null) then 'All markers present: nothing to apply.'
+    when (select bool_and(not present) from checked where present is not null and kind <> 'rerunnable') then 'All markers missing: apply all 30 in order.'
+    when (select bool_and(present) from checked where present is not null and kind <> 'rerunnable') then 'All markers present: nothing to apply.'
     else 'Mixed: stop and send this output to Engineering.'
   end as decision
 from checked order by n;

@@ -64,7 +64,9 @@ psql "$PROD_DB" -v ON_ERROR_STOP=1 -X -f deliverables/phase7-release-preparation
 
 The SQL Editor works too: Production project → SQL Editor → New query → paste the file → Run.
 
-It lists all 30 migrations with `PRESENT`, `missing` or `with neighbours`, and one decision for the whole list:
+It lists all 30 migrations with `PRESENT`, `missing` or `with neighbours` (number 29 also shows `safe to re-run`), and one decision for the whole list:
+
+Migration 29 (`20261204100000_add_v2_worksheet_question_counts.sql`) was applied to Production early, on 4 December, and is expected to show `PRESENT (safe to re-run)`. It replaces only its own functions and adds its one row only when absent, so running it again in step 5 is harmless and does not change the decision.
 
 | Decision column says | Action |
 |---|---|
