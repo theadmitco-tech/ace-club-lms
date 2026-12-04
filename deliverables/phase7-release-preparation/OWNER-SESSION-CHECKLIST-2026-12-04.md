@@ -47,7 +47,7 @@ vercel.com → `ace-club-lms` → Settings → Environment Variables. Each one: 
 | `V2_TALLY_FEEDBACK_FORM_ID` | `zEYLZR` | |
 | `V2_TALLY_SIGNING_SECRET` | The secret now set on the Tally webhook | Shared privately by the developer |
 | `V2_FEEDBACK_LINK_SECRET` | Output of `openssl rand -hex 32` | Generate fresh |
-| `V2_SUPPORT_EMAIL` and/or `V2_SUPPORT_PHONE` | Programme support contact | Without one, Help shows WhatsApp |
+| `V2_SUPPORT_EMAIL` and/or `V2_SUPPORT_PHONE` | Programme support contact | Required at switch-on; the build refuses a release without one |
 
 - [ ] No `V2_CHECKOUT_TEST_ENABLED` or `V2_RAZORPAY_TEST_*` variable is set for Production (Preview only).
 - [ ] The three `V2_TALLY_*` / `V2_FEEDBACK_LINK_SECRET` variables are ticked for **Preview as well as Production**, so Previews show the Tally form too. Without them a deployment falls back to the built-in feedback form.

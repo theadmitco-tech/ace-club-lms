@@ -72,7 +72,7 @@ It lists all 29 migrations with `PRESENT`, `missing` or `with neighbours`, and o
 | `All markers present: nothing to apply.` | Skip step 5. |
 | `Mixed: stop and send this output to Engineering.` | **Stop.** Send the output. Engineering names the exact files to run. |
 
-Also run the broader metadata preflight and keep its output for the record (read-only):
+Also run the broader metadata preflight and keep its output for the record (read-only). It covers the first 20 migrations and table permissions; the presence check above is what decides step 5:
 
 ```bash
 psql "$PROD_DB" -X -A -t -f deliverables/phase7-release-preparation/READ-ONLY-PREFLIGHT.sql > ~/prod-preflight.json
@@ -151,7 +151,7 @@ Vercel → `ace-club-lms` → Settings → Environment Variables. Scope each to 
 | `V2_TALLY_FEEDBACK_FORM_ID` | `zEYLZR` | **Production and Preview** |
 | `V2_TALLY_SIGNING_SECRET` | The signing secret set on the Tally webhook (shared privately by Engineering) | **Production and Preview**, Sensitive |
 | `V2_FEEDBACK_LINK_SECRET` | `openssl rand -hex 32` (new value) | **Production and Preview**, Sensitive |
-| `V2_SUPPORT_EMAIL` and/or `V2_SUPPORT_PHONE` | Programme support contact | Without one, Help shows the WhatsApp contact |
+| `V2_SUPPORT_EMAIL` and/or `V2_SUPPORT_PHONE` | Programme support contact | **Required** once V2 is switched on; the build refuses a release without one |
 
 Must **not** exist for Production: `V2_CHECKOUT_TEST_ENABLED` or any `V2_RAZORPAY_TEST_*` (the build refuses them). Preview must **not** have any `V2_RAZORPAY_LIVE_*`, `V2_PRODUCTION_RELEASE_ENABLED=true` or the Production site URL.
 
@@ -205,6 +205,7 @@ Stop if the Production build fails. The build log's first lines name the problem
 | `NEXT_PUBLIC_SUPABASE_URL targets the wrong Supabase project` | Use the Production project URL |
 | `V2 Test Mode checkout and its credentials are excluded from Production` | Remove `V2_CHECKOUT_TEST_ENABLED` / `V2_RAZORPAY_TEST_*` from Production |
 | `Missing required production environment variables: …` | Add the named variables |
+| `Releasing V2 in Production requires V2_SUPPORT_EMAIL or V2_SUPPORT_PHONE` | Add a support contact (appears in step 10, when the master switch turns on) |
 
 Then: Deployments → the failed one → Redeploy.
 
@@ -215,7 +216,7 @@ Then: Deployments → the failed one → Redeploy.
 3. Smoke test with one internal Admin and one internal student account:
    - Admin → Course content, Batches, Students and Payments each open without an error.
    - Student → Explore courses shows prices; a purchase button says checkout is not open yet (Live checkout is off).
-   - Help shows the support contact, not WhatsApp.
+   - Help shows the support contact.
 
 Stop if any page shows an error. Rollback: set the six values back to `false` and redeploy.
 

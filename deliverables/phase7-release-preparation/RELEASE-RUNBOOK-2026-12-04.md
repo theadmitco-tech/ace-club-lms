@@ -8,7 +8,7 @@ Method: **dark launch.** Production keeps V2 off unless `V2_PRODUCTION_RELEASE_E
 
 - [ ] The candidate branch is pushed and both GitHub checks (Lint, Tests and build) are green on its latest commit.
 - [ ] The Product Owner has signed off the candidate on a Preview walkthrough (step 1) and the decision is recorded.
-- [ ] A support email or phone is chosen. Without `V2_SUPPORT_EMAIL` or `V2_SUPPORT_PHONE`, the student Help page falls back to the WhatsApp contact, which conflicts with the no-WhatsApp decision.
+- [ ] A support email or phone is chosen. The Production build refuses to switch V2 on without `V2_SUPPORT_EMAIL` or `V2_SUPPORT_PHONE`.
 - [ ] The Production Tally form exists (a copy of the staging form with hidden fields `ref` and `session`), with a **new** signing secret. The staging secret is not reused.
 - [ ] Razorpay Live keys for V2 are available: key ID (`rzp_live_…`), key secret, and a Live webhook signing secret of at least 32 characters.
 
