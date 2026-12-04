@@ -14,7 +14,7 @@ function loadModule(path, dependencies = {}) {
   }).outputText;
   const exports = {};
   runInNewContext(compiled, {
-    exports,
+    exports, process: { env: {} },
     console: { error() {}, info() {} },
     require: (name) => {
       assert(Object.hasOwn(dependencies, name), `Unexpected dependency: ${name}`);
@@ -29,8 +29,21 @@ const { loadMasterWorksheet } = loadModule('src/lib/masterWorksheet.ts');
 const request = (body = {}) => ({ json: async () => body });
 const verification = { razorpay_order_id: 'order_fixture', razorpay_payment_id: 'pay_fixture', razorpay_signature: 'synthetic_signature' };
 const webhookRequest = () => ({ text: async () => '{}', headers: new Headers({ 'x-razorpay-signature': 'synthetic_signature' }) });
+let legacyBlocked = false;
 const loadRoute = (path, registration) => loadModule(`src/app/api/${path}/route.ts`, {
   'next/server': { NextResponse }, '@/lib/registration': registration, '@/lib/errorMessage': errors,
+  '@/lib/v2PaymentMode': { v2LegacyOrdersBlocked: () => legacyBlocked },
+});
+
+test('legacy order creation closes with 410 once V2 payments are activated, before any provider call', async () => {
+  legacyBlocked = true;
+  try {
+    for (const path of ['create-order', 'register/create-order']) {
+      const route = loadRoute(path, { createRazorpayOrder: () => { throw Error('provider contacted'); }, validateRegistrationInput: () => { throw Error('input read'); } });
+      const response = await route.POST(request({ amount: 100 }));
+      assert.equal(response.status, 410);
+    }
+  } finally { legacyBlocked = false; }
 });
 
 const failureRoutes = [

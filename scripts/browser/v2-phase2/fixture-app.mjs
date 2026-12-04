@@ -32,6 +32,7 @@ export const sources = [
   'src/lib/v2CourseReadmes.ts',
   'src/lib/youtube.ts',
   'src/lib/v2ReadingPreview.ts',
+  'src/lib/v2ReadingEmbed.ts',
   'src/app/session/[id]/material/[materialId]/material.css',
   'src/app/schedule/v2/page.tsx',
   'src/app/dashboard/dashboard.css',
