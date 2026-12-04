@@ -362,6 +362,13 @@ async function runTests() {
     await page.getByRole('article', { name: 'Session content: Verbal 1' }).waitFor();
     assert.equal(state.obligations.length, 0); assert.equal(state.submissions.length, 0);
   });
+  await test('An empty session shows one message, not a recording notice as well', async page => {
+    state.extraSessions = [{ key: id(1500), title: 'Quant empty', section: 'quant', content: { preSessionReads: [], recordings: [], postSessionReads: [], materials: [] } }];
+    await page.goto(origin); await page.getByRole('button', { name: 'Open Quant empty', exact: true }).click();
+    const article = page.getByRole('article', { name: 'Session content: Quant empty' }); await article.waitFor();
+    await article.getByText('Nothing has been added to this session yet.', { exact: false }).waitFor();
+    assert.equal(await article.getByText('The recording isn’t available yet', { exact: true }).count(), 0);
+  });
   await test('To review list filters by subject and clears a question with undo', async page => {
     await page.goto(origin + '/review');
     const chips = page.getByRole('group', { name: 'Filter by subject', exact: true }), all = chips.getByRole('button', { name: /^All/ });

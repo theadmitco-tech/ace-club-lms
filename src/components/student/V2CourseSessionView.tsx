@@ -106,6 +106,7 @@ export function V2CourseSessionView({ session, mode, readingEndpoint, batchId, l
   const subjectLabel = session.section === 'programme' ? 'Programme' : session.section === 'di' ? 'DI' : session.section === 'quant' ? 'Quant' : 'Verbal';
   const readme = courseReadmePosition(session.key);
   const outsideStage = new Set(placements.filter(p => p.sessionKey === session.key && p.placement !== 'session').map(p => p.key));
+  const sessionEmpty = v2SessionStages(session.key).length > 1 && v2SessionStages(session.key).every(({ kind }) => !session.content[kind].some(item => !outsideStage.has(item.key)));
   return <article className={styles.session} aria-label={`Session content: ${session.title}`}>
     <header className={styles.heading}>
       <p className={styles.eyebrow}>{subjectLabel} · {readme ? mode === 'student' ? readme === 'before' ? 'Start here' : 'When you finish' : 'Course README' : 'Course session'}</p>
@@ -117,7 +118,8 @@ export function V2CourseSessionView({ session, mode, readingEndpoint, batchId, l
       const items = session.content[kind].filter(item => !outsideStage.has(item.key));
       // Empty sections are hidden, except on single-section pages such as the course reading pages.
       // A missing recording is explained to students, since a missed live class depends on it.
-      const recordingPending = kind === 'recordings' && !items.length && mode === 'student' && !!learning && stages.length > 1;
+      // When nothing at all is in the session, one message below the stages says so instead.
+      const recordingPending = kind === 'recordings' && !items.length && mode === 'student' && !!learning && stages.length > 1 && !sessionEmpty;
       if (!items.length && stages.length > 1 && !recordingPending) return null;
       return <li key={kind} className={styles.stage} aria-label={title}>
         <h4 className={styles.stageTitle}><span>{title}</span><small>{description}</small></h4>
@@ -129,6 +131,6 @@ export function V2CourseSessionView({ session, mode, readingEndpoint, batchId, l
           </Fragment>)}</div>
       </li>;
     })}</ol>
-    {v2SessionStages(session.key).length > 1 && v2SessionStages(session.key).every(({ kind }) => !session.content[kind].some(item => !outsideStage.has(item.key))) && <p className={styles.empty}>Nothing has been added to this session yet.</p>}
+    {sessionEmpty && <p className={styles.empty}>{mode === 'student' && learning ? 'Nothing has been added to this session yet. The recording and materials appear here as soon as they’re ready.' : 'Nothing has been added to this session yet.'}</p>}
   </article>;
 }
