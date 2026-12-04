@@ -46,9 +46,15 @@ test('checkout requires dedicated complete Test Mode configuration', () => {
 test('Production enables V2 features only with the master release flag, and never Test or unimplemented Live checkout', () => {
   const features = ['V2_TEMPLATE_AUTHORING_ENABLED', 'V2_BATCH_AUTHORING_ENABLED', 'V2_STUDENT_SCHEDULE_ENABLED', 'V2_LEARNING_DELIVERY_ENABLED', 'V2_CONTENT_PUBLISHING_ENABLED'];
   for (const key of features) assert.equal(run({ ...production, [key]: 'true' }).status, 1);
-  const released = { ...production, V2_PRODUCTION_RELEASE_ENABLED: 'true', ...Object.fromEntries(features.map(key => [key, 'true'])) };
+  const support = { V2_SUPPORT_EMAIL: 'support@example.test' };
+  const released = { ...production, ...support, V2_PRODUCTION_RELEASE_ENABLED: 'true', ...Object.fromEntries(features.map(key => [key, 'true'])) };
   assert.equal(run(released).status, 0);
-  assert.equal(run({ ...production, V2_PRODUCTION_RELEASE_ENABLED: 'true' }).status, 0);
+  assert.equal(run({ ...production, ...support, V2_PRODUCTION_RELEASE_ENABLED: 'true' }).status, 0);
+  // A release needs a support contact for the Help page; either email or phone is enough.
+  const withoutContact = run({ ...released, V2_SUPPORT_EMAIL: '' });
+  assert.equal(withoutContact.status, 1); assert.match(withoutContact.output, /V2_SUPPORT_EMAIL or V2_SUPPORT_PHONE/);
+  assert.equal(run({ ...released, V2_SUPPORT_EMAIL: '', V2_SUPPORT_PHONE: '+91 00000 00000' }).status, 0);
+  assert.equal(run({ ...production, V2_PRODUCTION_RELEASE_ENABLED: 'false' }).status, 0, 'a dark launch needs no contact yet');
   for (const value of ['yes', '1', 'TRUE']) assert.equal(run({ ...production, V2_PRODUCTION_RELEASE_ENABLED: value }).status, 1);
   for (const change of [{ V2_CHECKOUT_TEST_ENABLED: 'true' }, { V2_CHECKOUT_LIVE_ENABLED: 'true' }, { V2_RAZORPAY_TEST_KEY_ID: 'rzp_test_synthetic' }]) assert.equal(run({ ...released, ...change }).status, 1);
   const live = { V2_CHECKOUT_LIVE_ENABLED: 'true', V2_RAZORPAY_LIVE_KEY_ID: 'rzp_live_synthetic', V2_RAZORPAY_LIVE_KEY_SECRET: 'synthetic-live-api-secret', V2_RAZORPAY_LIVE_WEBHOOK_SECRET: 'synthetic-live-webhook-secret-for-tests' };

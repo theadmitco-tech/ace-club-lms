@@ -154,6 +154,11 @@ if (deploymentEnvironment !== 'production') {
       process.exit(1);
     }
   }
+  // Students need a way to reach the programme team; the Help page has no fallback contact.
+  if (releaseFlag === 'true' && !process.env.V2_SUPPORT_EMAIL?.trim() && !process.env.V2_SUPPORT_PHONE?.trim()) {
+    console.error('Releasing V2 in Production requires V2_SUPPORT_EMAIL or V2_SUPPORT_PHONE for the student Help page.');
+    process.exit(1);
+  }
   // Feature flags alone cannot authorize a release; they take effect only with the master release flag.
   if (releaseFlag !== 'true' && featureFlags.some(key => process.env[key] === 'true')) {
     console.error('V2 feature flags require V2_PRODUCTION_RELEASE_ENABLED=true in Production; Preview flags cannot authorize a release.');

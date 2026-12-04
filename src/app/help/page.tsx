@@ -8,7 +8,6 @@ import '../dashboard/dashboard.css';
 export const dynamic = 'force-dynamic';
 
 // The public WhatsApp contact already shown on the homepage, used until a support email or phone is configured.
-const DEFAULT_WHATSAPP = 'https://wa.me/917689992562';
 
 const QUESTIONS: { q: string; a: React.ReactNode }[] = [
   { q: 'Why are some of my sessions locked?', a: <>After you watch most of a recording, or after a live class you were registered for, we ask for quick feedback on that session. Until you send it, the other sessions <em>in that subject</em> pause. The session itself and your other subjects stay open. Sending feedback, or “I didn’t attend” for a live class you missed, reopens everything straight away.</> },
@@ -38,7 +37,7 @@ export default async function HelpPage() {
       <ul>
         {email && <li><span>Email</span><strong>{email}</strong> <a href={`mailto:${email}`}>Write an email</a></li>}
         {phone && <li><span>Phone</span><strong>{phone}</strong></li>}
-        {!email && !phone && <li><span>WhatsApp</span><a href={DEFAULT_WHATSAPP} target="_blank" rel="noreferrer">Message the programme team ↗</a></li>}
+        {!email && !phone && <li><span>Contact</span><strong>Contact details for the programme team will appear here.</strong></li>}
       </ul>
     </section>
   </div></main></div>;
