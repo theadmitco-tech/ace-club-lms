@@ -122,3 +122,15 @@
 .seatOption { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-size: 14px; color: #1f3a2d; cursor: pointer; }
 .seatOption input { width: 18px; height: 18px; accent-color: #245d47; }
 .seatOption small { margin-left: 6px; color: #56665d; font-size: 12.5px; }
+/* Live seat limit on the Students page. */
+.seatLimit { display: grid; gap: 6px; margin: 0 0 20px; padding: 14px 16px; border: 1px solid #dfe7e2; border-radius: 12px; background: #fff; }
+.seatLimit h2 { margin: 0; font-size: 16px; }
+.seatLimit > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.seatLimit label { font-size: 14px; color: #3d5246; }
+.seatLimit input { width: 96px; }
+.seatLimit button { min-height: 38px; padding: 6px 14px; border: 1px solid #c9d6ce; border-radius: 8px; background: #fff; color: #245d47; font: inherit; font-weight: 600; cursor: pointer; }
+.seatLimit button:disabled { color: #8a968f; cursor: not-allowed; }
+.seatLimit small { color: #5b6b62; }
+.seatLimit p { margin: 0; font-size: 14px; }
+.seatLimit p[data-kind="ok"] { color: #245d47; }
+.seatLimit p[data-kind="error"] { color: #9b2c2c; }

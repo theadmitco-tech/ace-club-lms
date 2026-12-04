@@ -192,7 +192,7 @@ export default function PublicationPanel({ drafts, publications, ownerId, focuse
           A live-class subject has no course session available for feedback. <a href={`/admin/v2/batches?batch=${review.input.batchId}&outline=1`}>Add a course session</a>, save the draft, then review publication again.
         </p>}
       </aside>}
-      <p>{review.proposal.document.liveRegistrationLimit === 8 ? 'Live-course registration limit: 8. Registration enforcement belongs to checkout; no session reservations.' : 'No scheduled live sessions.'}</p>
+      <p>{review.proposal.document.liveRegistrationLimit === 8 ? 'Live classes included. The number of live seats is set on this batch’s Students page (eight unless changed).' : 'No scheduled live sessions.'}</p>
       {drafts.find((batch) => batch.id===review.input.batchId && batch.revision===review.input.batchRevision)
         ? <CourseSessionsPreview sessions={drafts.find((batch) => batch.id===review.input.batchId && batch.revision===review.input.batchRevision)!.sessions ?? []} />
         : <p role="alert">The course draft changed. Cancel this review and preview the current revision.</p>}

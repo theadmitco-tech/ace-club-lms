@@ -49,7 +49,7 @@ export default async function CourseCataloguePage({ searchParams }: { searchPara
           <div><span className={styles.howIcon} aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m10 9 5 3-5 3z" fill="currentColor" /></svg></span>
             <div><h3>Learn anytime</h3><p>Every session’s recording, readings and worksheets, open for six months. Study in any order, at your own pace.</p></div></div>
           <div><span className={styles.howIcon} data-live aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="9" cy="8" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="17.5" cy="9.5" r="2.3" /><path d="M15.5 14.6a4.5 4.5 0 0 1 5.5 4.4" /></svg></span>
-            <div><h3>Live classes <span className={styles.included}>Included</span></h3><p>A small live batch of eight seats at no extra cost. If seats run out, you still get every recording.</p></div></div>
+            <div><h3>Live classes <span className={styles.included}>Included</span></h3><p>A small live batch, at no extra cost. If seats run out, you still get every recording.</p></div></div>
         </div>
       </section>
       {addSubject && <section className={styles.addNotice} aria-labelledby="add-subject-heading">

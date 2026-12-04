@@ -388,6 +388,20 @@ async function runTests() {
     assert.equal(state.calls.filter((call) => call.method === 'setV2Enrollment').length, 1);
   });
 
+  await test('Admin sets the live seats for a batch and cannot go below seats taken', async (page) => {
+    const draft = state.drafts[0];
+    state.publications = [{ ...publicationProposal({ batchId: draft.id, action: 'publish', expectedRevision: 0 }, state).document, liveRegistrationLimit: 8 }];
+    state.liveRegistrations = [{ studentId: 'seat-holder', name: 'Seat holder', active: true, eligible: true, revision: 1 }, { studentId: 'seat-holder-2', name: 'Seat holder 2', active: true, eligible: true, revision: 1 }];
+    await page.goto(`${origin}/admin/v2/batches/${draft.id}/students`);
+    const field = page.getByLabel('Seats in this batch', { exact: true });
+    assert.equal(await field.inputValue(), '8'); await text(page, '2 taken.');
+    await field.fill('12'); await button(page, 'Save').click();
+    await text(page, 'Saved. This batch now has 12 live seats.'); assert.equal(state.seatLimits[draft.id], 12);
+    await field.fill('1'); await field.press('Enter');
+    await text(page, '2 live seats are already taken or being paid for, so the limit must be at least 2.'); assert.equal(state.seatLimits[draft.id], 12);
+    await page.reload(); assert.equal(await page.getByLabel('Seats in this batch', { exact: true }).inputValue(), '12');
+    await noOverflow(page);
+  });
   await test('Empty screens and recoverable list errors', async (page) => {
     state.templates = [];
     state.drafts = [];

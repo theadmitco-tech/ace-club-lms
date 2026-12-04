@@ -134,6 +134,12 @@ const handlers = {
     row.active = input.active; row.revision++;
     return { status: 'success' };
   },
+  getV2BatchSeatLimit: (state, batchId) => ({ limit: state.seatLimits?.[batchId] ?? 8, taken: (state.liveRegistrations ?? []).filter(row => row.active).length }),
+  setV2BatchSeatLimit: (state, batchId, limit) => {
+    const taken = (state.liveRegistrations ?? []).filter(row => row.active).length;
+    if (limit < taken) return { status: 'error', message: `${taken} live seats are already taken or being paid for, so the limit must be at least ${taken}.` };
+    (state.seatLimits ??= {})[batchId] = limit; return { status: 'success', value: { limit, taken } };
+  },
   setV2LiveRegistration: (state, input) => {
     state.liveRegistrations ??= [];
     const row = state.liveRegistrations.find((item) => item.studentId === input.studentId);

@@ -45,6 +45,7 @@ export const sources = [
   'src/lib/v2Enrollments.ts',
   'src/app/admin/v2/batches/[batchId]/students/page.tsx',
   'src/app/admin/v2/batches/[batchId]/students/EnrollmentEditor.tsx',
+  'src/app/admin/v2/batches/[batchId]/students/SeatLimitField.tsx',
   'src/app/admin/v2/batches/[batchId]/students/actions.ts',
   'src/app/admin/v2/batches/[batchId]/batchPage.module.css',
   'src/app/admin/AdminShell.tsx',
@@ -182,6 +183,8 @@ export async function call(method: string, ...args: unknown[]) {
     listV2BatchDrafts: "Promise<{ status: 'ready'; drafts: import('@/lib/v2Batches').V2BatchDraft[] } | { status: 'unavailable'; drafts: [] }>",
     getMyV2BatchSchedules: "Promise<{ status: 'ready'; schedules: import('@/lib/v2Publications').V2Publication[] } | { status: 'unavailable' }>",
     listV2EnrollmentOptions: "Promise<{ status: 'ready'; options: import('@/lib/v2Enrollments').V2EnrollmentOption[] } | { status: 'unavailable' }>",
+    getV2BatchSeatLimit: "Promise<{ limit: number; taken: number } | null>",
+    setV2BatchSeatLimit: "Promise<{ status: 'success'; value: { limit: number; taken: number } } | { status: 'error'; message: string }>",
     readV2LiveOperations: "Promise<{ registrations: import('@/lib/v2Enrollments').V2EnrollmentOption[]; classes: import('@/lib/v2StudentDelivery').V2LiveClassStatus[] } | null>",
     readV2MeetingDraft: "Promise<{ status: 'ready'; draft: import('@/lib/v2Meetings').V2MeetingDraft } | { status: 'unavailable' }>",
   };
@@ -194,6 +197,7 @@ export async function call(method: string, ...args: unknown[]) {
     v2PublicationScopes: ['previewPublicationScope', 'savePublicationScope'],
     v2Meetings: ['readV2MeetingDraft', 'saveV2MeetingDraft'],
     v2StudentDelivery: ['readV2LiveOperations', 'setV2LiveRegistration'],
+    v2SeatLimits: ['getV2BatchSeatLimit', 'setV2BatchSeatLimit'],
   })) {
     await put(`src/lib/server/${module}.ts`, `import { call } from './fixture';\n`
       + methods.map((method) => `export async function ${method}(...args: unknown[])${returnTypes[method] ? ': ' + returnTypes[method] : ''} { return call('${method}', ...args); }`).join('\n'));

@@ -218,7 +218,7 @@ export function V2LearningWorkspace({ course, learning, initialView = 'recording
       </>}
     </> : <section className={styles.livePanel} aria-labelledby="live-classes-heading"><h2 id="live-classes-heading">Your live classes</h2>
       {!learning.liveRegistered ? liveSchedule?.length ? <ScheduleOnly classes={liveSchedule} now={now} />
-        : <div className={styles.empty}><h3>You don’t have a live seat</h3><p>Live classes are optional. Every session’s recording and materials stay open to you. Each batch has eight live seats; the programme team can tell you if one is available.</p><Link href="/account/access">Check my access</Link></div>
+        : <div className={styles.empty}><h3>You don’t have a live seat</h3><p>Live classes are optional. Every session’s recording and materials stay open to you. Each batch has a limited number of live seats; the programme team can tell you if one is available.</p><Link href="/account/access">Check my access</Link></div>
         : !learning.liveEvents.length ? <div className={styles.empty}><h3>No live classes yet</h3><p>Class dates appear here once they’re published. Recordings and materials are open meanwhile.</p></div>
         : <>
           {upcoming.length > 0 && <><h3 className={styles.liveGroup}>Coming up</h3><ol className={styles.liveList}>{upcoming.map(event => <LiveRow key={event.key} event={event} learning={learning} batchId={course.batchId} now={now} onFeedback={showFeedback} onMaterials={select} hasMaterials={key => outlineSessions.some(item => item.key === key)} />)}</ol></>}
