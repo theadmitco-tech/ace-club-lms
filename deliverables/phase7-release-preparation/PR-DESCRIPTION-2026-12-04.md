@@ -18,6 +18,7 @@ Runbook: `deliverables/phase7-release-preparation/RELEASE-RUNBOOK-2026-12-04.md`
 **Admin**
 - Course content authoring and publishing, batches, live schedules and class completion, mocks.
 - Students page with enrolment and "Also give a live seat".
+- Number of questions per worksheet, set in the resource editor; it never drops below a question a student has logged.
 - Payments: attention items, recovery and purchase history, labelled with the configured Test or Live mode.
 
 **Platform safeguards**
@@ -28,7 +29,7 @@ Runbook: `deliverables/phase7-release-preparation/RELEASE-RUNBOOK-2026-12-04.md`
 
 ## Database
 
-28 migrations from `20261018090000_add_v2_product_entitlements.sql` to `20261128120000_harden_v2_payment_requests.sql`, listed in the runbook. They are applied manually through the reviewed process after a Production backup and the read-only preflight; the merge does not run them. Migrations 1–28 are applied on staging.
+29 migrations from `20261018090000_add_v2_product_entitlements.sql` to `20261204100000_add_v2_worksheet_question_counts.sql`, listed in the runbook. They are applied manually through the reviewed process after a Production backup and the read-only preflight; the merge does not run them. Migrations 1–28 are applied on staging; number 29 (worksheet question counts) is applied there before the final Preview check.
 
 ## Production settings required before switching V2 on
 

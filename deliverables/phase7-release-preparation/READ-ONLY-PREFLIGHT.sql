@@ -34,7 +34,8 @@ with expected(version) as (values
   ('20261125110000'),
   ('20261128100000'),
   ('20261128110000'),
-  ('20261128120000')
+  ('20261128120000'),
+  ('20261204100000')
 ), roles as (
  select oid,rolname from pg_roles where rolname in ('anon','authenticated','service_role')
 ), relations as (

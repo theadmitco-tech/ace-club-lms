@@ -19,6 +19,7 @@ Method: **dark launch.** Production keeps V2 off unless `V2_PRODUCTION_RELEASE_E
 Staging needs the payment-hardening migration first, otherwise checkout fails closed:
 
 - [ ] Apply `supabase/migrations/20261128120000_harden_v2_payment_requests.sql` to staging (SHA-256 `ac3f3b434150c025e9c944226a462d7929f96ac93362abfd8e15379b1ffb7b56`).
+- [ ] Apply `supabase/migrations/20261204100000_add_v2_worksheet_question_counts.sql` to staging (SHA-256 `7d22b0c6d5a94412340b1761fca265ccd14699e7106d83018bb34d7efb11eb30`).
 
 Walkthrough on the Preview:
 
@@ -67,8 +68,9 @@ Migrations on this branch that are not on `main`, in order:
 | 26 | `20261128100000_add_v2_worksheet_logs.sql` |
 | 27 | `20261128110000_add_v2_live_schedule.sql` |
 | 28 | `20261128120000_harden_v2_payment_requests.sql` |
+| 29 | `20261204100000_add_v2_worksheet_question_counts.sql` |
 
-These migrations were written for V2; numbers 1–27 are already on staging and number 28 is applied there in step 1; their effect on the Production schema is confirmed by the preflight review above, not assumed. Each file runs as one transaction, so a failure part-way rolls that file back; restore from the backup only if Engineering confirms the database is in an unexpected state.
+These migrations were written for V2; numbers 1–28 are on staging and number 29 is applied there before the Preview check; their effect on the Production schema is confirmed by the preflight review above, not assumed. Each file runs as one transaction, so a failure part-way rolls that file back; restore from the backup only if Engineering confirms the database is in an unexpected state.
 
 ## 3. Production settings in Vercel (about 15 minutes)
 
