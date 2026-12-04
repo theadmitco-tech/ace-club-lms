@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto';
 import {chromium} from 'playwright-core';
 const repo=fileURLToPath(new URL('../../../',import.meta.url)),root=await mkdtemp(path.join(tmpdir(),'ace-checkout-browser-'));
 const output=process.env.PHASE3_BROWSER_OUTPUT||path.join(tmpdir(),'ace-phase3-browser');await mkdir(output,{recursive:true});
-const files=['src/app/auth/v2/callback/route.ts','src/lib/v2Environment.ts','src/lib/v2PaymentMode.ts','src/lib/server/v2ServiceClient.ts','src/app/courses/v2/checkout/CheckoutForm.tsx','src/app/courses/v2/checkout/checkout.module.css','src/components/courses/courses.module.css','src/lib/v2CoursePresentation.ts','src/lib/v2Products.ts','src/lib/v2Checkout.ts','src/lib/razorpayCheckout.ts','src/app/admin/v2/payments/PaymentRecovery.tsx'];
+const files=['src/app/auth/v2/callback/route.ts','src/lib/v2Environment.ts','src/lib/v2PaymentMode.ts','src/lib/server/v2ServiceClient.ts','src/app/courses/v2/checkout/CheckoutForm.tsx','src/app/courses/v2/checkout/checkout.module.css','src/components/courses/courses.module.css','src/lib/v2CoursePresentation.ts','src/lib/v2Products.ts','src/lib/v2Checkout.ts','src/lib/razorpayCheckout.ts','src/app/admin/v2/payments/PaymentRecovery.tsx','src/app/admin/v2/payments/payments.module.css','src/app/admin/v2/payments/PaymentsHeader.tsx'];
 const put=async(f,s)=>{await mkdir(path.dirname(path.join(root,f)),{recursive:true});await writeFile(path.join(root,f),s);};
 for(const f of files){await mkdir(path.dirname(path.join(root,f)),{recursive:true});await copyFile(path.join(repo,f),path.join(root,f));}
 await symlink(path.join(repo,'node_modules'),path.join(root,'node_modules'),'dir');await copyFile(path.join(repo,'package.json'),path.join(root,'package.json'));await copyFile(path.join(repo,'tsconfig.json'),path.join(root,'tsconfig.json'));
@@ -18,12 +18,13 @@ await put('next.config.ts','export default {devIndicators:false};');
 await put('src/utils/supabase/client.ts',`export function createClient(){return {auth:{signInWithOAuth:async(options:unknown)=>{(window as unknown as {oauth:unknown}).oauth=options;return {error:null};}}};}`);
 await put('src/utils/supabase/server.ts',`export async function createClient(){return {auth:{exchangeCodeForSession:async(code:string):Promise<{error:null}>=>{void code;throw new Error('Synthetic interrupted exchange');}}};}`);
 await put('src/lib/server/v2Checkout.ts',`export function isV2CheckoutEnabled(){return true;}`);
+await put('src/components/AdminDraftNavigation.tsx',`export { default as AdminDraftLink } from 'next/link';`);
 await put('src/app/layout.tsx',`export default function Layout({children}:{children:React.ReactNode}){return <html lang="en"><body style={{margin:0,fontFamily:'Arial',background:'#f7f8f4',color:'#24352f'}}>{children}</body></html>}`);
 const id=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const batches=['quant','verbal','di','full_course'].map((product,i)=>({batchId:id(i+1),publicationRevision:1,productCode:product,entitlementProductCode:product==='full_course'?'full_batch':product+'_crash',title:'Synthetic '+product,sections:product==='full_course'?['quant','verbal','di']:[product],accessMonths:6,sessions:[{key:id(i+10),title:'Synthetic session',section:product==='full_course'?'quant':product}],events:[{key:id(i+20),title:'Synthetic live class',section:'quant',startsAt:'2027-01-10T13:30:00Z',endsAt:'2027-01-10T14:30:00Z'}]}));
 const props={batches,availability:batches.map(b=>({batchId:b.batchId,placesRemaining:8})),email:'student@example.invalid',checkouts:[],packages:[],prices:{full_batch:3000000,quant_crash:1000000,verbal_crash:1000000,di_crash:1000000,'quant_crash,verbal_crash':1800000,'di_crash,quant_crash':1800000,'di_crash,verbal_crash':1800000,'di_crash,quant_crash,verbal_crash':2500000},upgradeRequested:false,renderedAt:Date.parse('2026-11-13T00:00:00Z')};
 await put('src/app/courses/v2/checkout/page.tsx',`import Checkout from './CheckoutForm';import {parseCourseSelection} from '@/lib/v2CoursePresentation';import styles from '@/components/courses/courses.module.css';export default async function Page({searchParams}:{searchParams:Promise<{mode?:string;auth?:string;course?:string|string[]}>}){const {mode,auth,course}=await searchParams;const data:React.ComponentProps<typeof Checkout>=${JSON.stringify(props)};data.signInFailed=auth==='failed';data.initialProducts=parseCourseSelection(course)??[];if(mode==='signedout'||data.signInFailed)data.email=null;if(mode==='full')data.availability=data.availability.map(a=>({...a,placesRemaining:0}));return <main className={styles.main}><h1>Course registration</h1><Checkout {...data}/></main>}`);
-await put('src/app/recovery/page.tsx',`import Recovery from '@/app/admin/v2/payments/PaymentRecovery';export default function Page(){return <main><h1>Payment review</h1><Recovery exceptions={[{id:'${id(50)}',state:'creating',amountPaise:1000000,products:['quant_crash'],issue:null}]}/></main>}`);
+await put('src/app/recovery/page.tsx',`import Recovery from '@/app/admin/v2/payments/PaymentRecovery';import Header from '@/app/admin/v2/payments/PaymentsHeader';export default async function Page({searchParams}:{searchParams:Promise<{mode?:string;empty?:string}>}){const params=await searchParams;const mode=params.mode==='live'?'live':'test';return <main style={{padding:32}}><Header mode={mode}/><Recovery mode={mode} exceptions={params.empty?[]:[{id:'${id(50)}',state:'creating',amountPaise:1000000,products:['quant_crash'],issue:null}]}/></main>}`);
 const reservation=createServer();await new Promise(r=>reservation.listen(0,'127.0.0.1',r));const port=reservation.address().port;await new Promise(r=>reservation.close(r));const origin=`http://localhost:${port}`;
 const log=createWriteStream(path.join(output,'fixture-server.log')),results=[],errors=[];let server,browser;
 const env={PATH:process.env.PATH,NODE_ENV:'production',NEXT_TELEMETRY_DISABLED:'1'};
@@ -72,7 +73,28 @@ try{
  await test('Dismissed and failed provider attempts show status without fulfillment',async(page,requests)=>{await fill(page);await page.getByRole('button',{name:'Continue to test payment'}).click();await until(async()=>assert.equal(await page.evaluate(()=>window.paymentOpened),true));await page.evaluate(()=>window.paymentFailure({}));await page.getByText(/The payment attempt failed/).waitFor();await page.evaluate(()=>window.paymentOptions.modal.ondismiss());await page.getByText(/Checkout closed/).waitFor();assert.equal(requests.length,1);assert.equal(new URL(page.url()).hash,'');});
  await test('Server-confirmed fulfillment returns to checkout history',async(page,requests,state)=>{state.result={state:'fulfilled'};await fill(page);await page.screenshot({path:path.join(output,'checkout-desktop.png'),fullPage:true});await page.getByRole('button',{name:'Continue to test payment'}).click();await until(async()=>assert.equal(await page.evaluate(()=>window.paymentOpened),true));await confirm(page);await page.waitForURL('**/checkout#history');assert.equal(requests.at(-1).action,'verify');});
  await test('Admin recovery requires an existing order and retains pending status',async(page,requests,state)=>{state.result={state:'pending'};await page.goto(origin+'/recovery');assert.equal(await page.getByRole('button',{name:'Verify and reconcile'}).isEnabled(),false);await page.getByLabel('Existing Razorpay Test Mode order ID').fill('order_existing');await page.getByRole('button',{name:'Verify and reconcile'}).click();await page.getByText('No captured payment is confirmed.',{exact:true}).waitFor();assert.equal(requests[0].action,'admin-recover');assert.equal(requests[0].orderId,'order_existing');});
+ await test('Admin Live Mode labels and recovery use the Live environment',async(page,requests,state)=>{
+  state.result={state:'fulfilled'};await page.goto(origin+'/recovery?mode=live');
+  await page.getByText('Razorpay · Live payments',{exact:true}).waitFor();
+  assert.equal(await page.getByText(/Test Mode/).count(),0);
+  await page.getByLabel('Existing Razorpay Live Mode order ID').fill('order_existing');
+  await page.getByRole('button',{name:'Verify and reconcile'}).click();
+  await page.getByText('Verified payment fulfilled successfully.',{exact:true}).waitFor();
+  assert.equal(requests[0].action,'admin-recover');
+  await page.screenshot({path:path.join(output,'admin-payments-live.png'),fullPage:true});
+ });
+ await test('Admin payment views and empty queue remain clear and accessible',async(page)=>{
+  await page.goto(origin+'/recovery?empty=1');
+  await page.getByText('All caught up',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('link',{name:'Needs attention'}).getAttribute('aria-current'),'page');
+  assert.equal(await page.getByRole('link',{name:'Purchase history'}).getAttribute('href'),'/admin/v2/payments/history');
+  assert.equal(await page.getByRole('button',{name:'Verify and reconcile'}).count(),0);
+  await page.addScriptTag({path:path.join(repo,'node_modules/axe-core/axe.min.js')});
+  const violations=await page.evaluate(async()=> (await window.axe.run(document.querySelector('main'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations.map(v=>v.id));
+  assert.deepEqual(violations,[]);
+ });
+
 }finally{
  await browser?.close();server?.kill('SIGTERM');log.end();const sourceHashes={};for(const file of files)sourceHashes[file]=createHash('sha256').update(await readFile(path.join(repo,file))).digest('hex');await writeFile(path.join(output,'results.json'),JSON.stringify({scope:'Local actual React components with synthetic provider script and API responses; no provider payment, OAuth session or hosted acceptance.',results,errors,sourceHashes},null,2)+'\n');await rm(root,{recursive:true,force:true});
 }
-assert.ok(results.length===12&&results.every(r=>r.status==='passed'));assert.deepEqual(errors,[]);
+assert.ok(results.length===14&&results.every(r=>r.status==='passed'));assert.deepEqual(errors,[]);

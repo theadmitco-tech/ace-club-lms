@@ -26,7 +26,7 @@ export async function razorpayRequest(path: string, body?: Record<string, unknow
   const { key, secret } = paymentConfiguration(process.env);
   if (!/^\/(orders|payments)(\/[A-Za-z0-9_]+)?(\/payments)?$/.test(path)) throw new Error('Invalid provider operation');
   const response = await fetch(`https://api.razorpay.com/v1${path}`, {
-    method: body ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(15000),
+    method: body ? 'POST' : 'GET', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15000),
     headers: { Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`, 'Content-Type': 'application/json' },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });

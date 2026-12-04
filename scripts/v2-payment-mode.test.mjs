@@ -54,3 +54,8 @@ test('the pause switch is explicit', () => {
   assert.equal(mode.v2NewCheckoutsPaused({ ...preview, V2_CHECKOUT_NEW_ORDERS_PAUSED: 'true' }), true);
   assert.equal(mode.v2NewCheckoutsPaused({ ...preview, V2_CHECKOUT_NEW_ORDERS_PAUSED: 'yes' }), false);
 });
+
+test('V2 activation blocks legacy new orders even with partial or paused payment configuration',()=>{
+ assert.equal(mode.v2LegacyOrdersBlocked({}),false);
+ for(const env of [preview,production,{V2_CHECKOUT_TEST_ENABLED:'true'},{V2_CHECKOUT_LIVE_ENABLED:'true'},{V2_PRODUCTION_RELEASE_ENABLED:'true'}, {...production,V2_CHECKOUT_NEW_ORDERS_PAUSED:'true'}]) assert.equal(mode.v2LegacyOrdersBlocked(env),true);
+});

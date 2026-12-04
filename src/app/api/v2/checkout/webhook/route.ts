@@ -5,6 +5,7 @@ import { validPaymentSignature } from '@/lib/server/v2Razorpay';
 import { v2PaymentConfig } from '@/lib/v2PaymentMode';
 import { CheckoutRequestError, readCheckoutRequestText, parseCheckoutRequestJson } from '@/lib/server/v2CheckoutRequest';
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 export async function POST(request: Request) {
   // Only the signing secret of this deployment's payment mode is accepted. Webhooks keep
   // reconciling paid orders while new checkouts are paused.

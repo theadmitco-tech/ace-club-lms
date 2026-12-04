@@ -1,3 +1,4 @@
+import { v2LegacyOrdersBlocked } from '@/lib/v2PaymentMode';
 import { NextRequest, NextResponse } from 'next/server';
 import { getErrorMessage } from '@/lib/errorMessage';
 import {
@@ -8,6 +9,7 @@ import {
 } from '@/lib/registration';
 
 export async function POST(request: NextRequest) {
+  if (v2LegacyOrdersBlocked(process.env)) return NextResponse.json({ error: 'Use the current course checkout to register.' }, { status: 410, headers: { 'Cache-Control': 'no-store' } });
   try {
     const body = await request.json();
     const parsed = validateRegistrationInput({

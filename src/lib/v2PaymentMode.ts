@@ -38,3 +38,8 @@ export function v2PaymentConfig(env: Env): V2PaymentConfig | null {
 export function v2NewCheckoutsPaused(env: Env): boolean {
   return env.V2_CHECKOUT_NEW_ORDERS_PAUSED === 'true';
 }
+
+/** V2 activation closes legacy order creation, including when V2 credentials are misconfigured. Existing legacy reconciliation remains available. */
+export function v2LegacyOrdersBlocked(env: Env): boolean {
+  return env.V2_PRODUCTION_RELEASE_ENABLED === 'true' || env.V2_CHECKOUT_TEST_ENABLED === 'true' || env.V2_CHECKOUT_LIVE_ENABLED === 'true';
+}

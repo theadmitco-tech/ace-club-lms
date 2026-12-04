@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import crypto from 'node:crypto';
 import ts from 'typescript';
-function load(file,deps={},globals={}){const exports={};runInNewContext(ts.transpileModule(readFileSync(new URL('../'+file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Buffer,URL,Date,AbortSignal,TextDecoder,process:{env:{}},...globals,require(name){assert.ok(Object.hasOwn(deps,name),name);return deps[name];}});return exports;}
+function load(file,deps={},globals={}){const exports={};runInNewContext(ts.transpileModule(readFileSync(new URL('../'+file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Buffer,URL,Date,AbortSignal,TextDecoder,Headers,process:{env:{}},...globals,require(name){assert.ok(Object.hasOwn(deps,name),name);return deps[name];}});return exports;}
 const env={V2_CHECKOUT_TEST_ENABLED:'true',VERCEL_ENV:'preview',NEXT_PUBLIC_SUPABASE_URL:'https://eyphkkginlgoaxflauog.supabase.co'};
 const testKeys={V2_RAZORPAY_TEST_KEY_ID:'rzp_test_synthetic',V2_RAZORPAY_TEST_KEY_SECRET:'synthetic-api-secret',V2_RAZORPAY_TEST_WEBHOOK_SECRET:'synthetic-webhook-secret-for-local-tests'};
 const domain=load('src/lib/v2Checkout.ts');
@@ -40,9 +40,9 @@ function routeHarness(){
   '@/lib/server/v2CheckoutRequest':requestBody,
   'next/server':{NextResponse:{json:(body,options={})=>({body,status:options.status??200})}},
   '@/lib/v2Checkout':domain,'@/lib/v2Products':{isV2ProductSelection:()=>true},
-  '@/utils/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user:state.user}})},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{role:state.admin?'admin':'student',is_active:true}})})})}),rpc:async(name)=>{calls.push(name);return {data:{}};}})},
-  '@/lib/server/v2Checkout':{isV2CheckoutEnabled:()=>state.enabled,isV2NewCheckoutOpen:()=>state.enabled&&!state.paused,serviceRpc:async(name)=>{calls.push(name);return state.intent;},startProviderOrder:async()=>{calls.push('create');return {};},reconcileV2Payment:async(...args)=>{calls.push(['reconcile',...args]);return {state:'fulfilled'};}},
-  '@/lib/server/v2Razorpay':{...provider,paymentConfiguration:()=>({secret:'testsecret'}),razorpayRequest:async()=>{throw Error('unexpected provider call');}},
+  '@/utils/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user:state.user}})},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{role:state.admin?'admin':'student',is_active:state.active!==false}})})})}),rpc:async(name)=>{calls.push(name);return {data:{}};}})},
+  '@/lib/server/v2Checkout':{consumeV2PaymentRequest:async()=>{if(state.limitFailed)throw Error('limit unavailable');return !state.limited;},isV2CheckoutEnabled:()=>state.enabled,isV2NewCheckoutOpen:()=>state.enabled&&!state.paused,serviceRpc:async(name)=>{calls.push(name);return state.intent;},startProviderOrder:async()=>{calls.push('create');return {};},reconcileV2Payment:async(...args)=>{calls.push(['reconcile',...args]);return {state:'fulfilled'};}},
+  '@/lib/server/v2Razorpay':{...provider,paymentConfiguration:()=>({secret:'testsecret'}),razorpayRequest:async()=>{calls.push('provider-order-read');if(!state.providerOrder)throw Error('unexpected provider call');return state.providerOrder;}},
  });
  const request=(body,origin='https://preview.example.test')=>new Request('https://preview.example.test/api/v2/checkout',{method:'POST',headers:{origin},body:JSON.stringify({id,...body})});
  return {state,calls,route,request,id};
@@ -254,4 +254,47 @@ test('paused server refuses to create a provider order',async()=>{
   {process:{env:{...env,...testKeys,V2_CHECKOUT_NEW_ORDERS_PAUSED:'true'}}});
  assert.equal(server.isV2CheckoutEnabled(),true);assert.equal(server.isV2NewCheckoutOpen(),false);
  await assert.rejects(server.startProviderOrder(id,student),/paused/);assert.equal(providerCalls,0);
+});
+
+test('shared payment request budgets stop provider work and fail closed when enforcement is unavailable',async()=>{
+ const h=routeHarness();h.state.limited=true;
+ assert.equal((await h.route.POST(h.request({action:'reconcile'}))).status,429);
+ assert.equal(h.calls.length,0);
+ h.state.limited=false;h.state.limitFailed=true;
+ assert.equal((await h.route.POST(h.request({action:'reconcile'}))).status,503);
+ assert.equal(h.calls.length,0);
+});
+test('a fetched payment with another identity never fulfills the signed callback',async()=>{
+ const h=reconciliationHarness();h.state.payment={...h.state.payment,id:'pay_other'};
+ await assert.rejects(h.server.reconcileV2Payment(h.id,'pay_saved'),/validation failed/);
+ assert.ok(!h.calls.some(c=>c.name==='fulfill_v2_checkout'));
+});
+test('provider HTTP redirects are refused and credentials never enter the URL',async()=>{
+ let seen;
+ const api=load('src/lib/server/v2Razorpay.ts',{'server-only':{},'node:crypto':crypto,'@/lib/v2PaymentMode':paymentMode},{process:{env:{...env,...testKeys}},fetch:async(url,options)=>{seen={url,options};return {ok:true,json:async()=>({entity:'order'})};}});
+ await api.razorpayRequest('/orders/order_example');
+ assert.equal(seen.url,'https://api.razorpay.com/v1/orders/order_example');
+ assert.equal(seen.options.redirect,'error');assert.equal(seen.options.cache,'no-store');
+ await assert.rejects(api.razorpayRequest('/orders/../../evil'),/Invalid provider operation/);
+});
+
+test('inactive Admins cannot reconcile and recovery requires the exact receipt, price and currency',async()=>{
+ const h=routeHarness();h.state.admin=true;h.state.active=false;
+ assert.equal((await h.route.POST(h.request({action:'admin-reconcile'}))).status,403);assert.equal(h.calls.length,0);
+ h.state.active=true;h.state.intent={state:'creating',amount_paise:1000000};
+ const order={entity:'order',id:'order_existing',receipt:h.id,amount:1000000,currency:'INR'};
+ for(const patch of [{receipt:'foreign'},{amount:1},{currency:'USD'},{id:'order_foreign'}]) {
+  h.calls.length=0;h.state.providerOrder={...order,...patch};
+  assert.equal((await h.route.POST(h.request({action:'admin-recover',orderId:'order_existing'}))).status,503);
+  assert.ok(!h.calls.includes('attach_v2_checkout_order'));
+ }
+ h.calls.length=0;h.state.providerOrder=order;
+ assert.equal((await h.route.POST(h.request({action:'admin-recover',orderId:'order_existing'}))).status,200);
+ assert.ok(h.calls.includes('attach_v2_checkout_order'));
+});
+test('legacy order endpoints stop before reading input or contacting providers when V2 is enabled',async()=>{
+ for(const path of ['src/app/api/create-order/route.ts','src/app/api/register/create-order/route.ts']) {
+  const route=load(path,{'next/server':{NextResponse:{json:(body,options)=>({body,...options})}},'@/lib/v2PaymentMode':paymentMode,'@/lib/registration':{},'@/lib/errorMessage':{}},{process:{env:{V2_CHECKOUT_TEST_ENABLED:'true'}}});
+  assert.equal((await route.POST({json(){throw Error('body must not be read');}})).status,410);
+ }
 });

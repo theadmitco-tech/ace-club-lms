@@ -61,7 +61,10 @@ export async function reconcileV2Payment(id: string, paymentId?: string) {
   if (!intent?.provider_order_id) throw new Error('Order unavailable');
   const order = await razorpayRequest(`/orders/${intent.provider_order_id}`);
   let payment: Record<string, unknown>;
-  if (paymentId) payment = await razorpayRequest(`/payments/${paymentId}`);
+  if (paymentId) {
+    payment = await razorpayRequest(`/payments/${paymentId}`);
+    if (payment.id !== paymentId) throw new Error('Captured payment validation failed');
+  }
   else {
     const collection = await razorpayRequest(`/orders/${intent.provider_order_id}/payments`);
     if (!Array.isArray(collection.items)) throw new Error('Payment status unavailable');
@@ -76,4 +79,11 @@ export async function reconcileV2Payment(id: string, paymentId?: string) {
   }
   return serviceRpc('fulfill_v2_checkout', { p_id: id, p_order: intent.provider_order_id, p_payment: payment.id,
     p_amount: intent.amount_paise, p_currency: 'INR' });
+}
+
+/** A shared database limit survives server restarts and concurrent application instances. Missing enforcement fails closed. */
+export async function consumeV2PaymentRequest(actorId: string): Promise<boolean> {
+  const allowed = await serviceRpc('consume_v2_payment_request', { p_actor: actorId });
+  if (typeof allowed !== 'boolean') throw new Error('Payment request limit unavailable');
+  return allowed;
 }
