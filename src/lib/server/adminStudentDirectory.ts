@@ -19,15 +19,16 @@ export async function readStudentDirectory(q: string, page: number): Promise<Dir
   if (error || !data) return { rows: [], hasNext: false, error: true };
   const profiles = data.slice(0, PAGE);
   const ids = profiles.map(row => row.id);
-  const [purchases, enrollments] = ids.length ? await Promise.all([
+  const [purchases, enrollments, manual] = ids.length ? await Promise.all([
     client.from('v2_purchases').select('student_id,expires_at,revoked_at,confirmed_at,v2_product_grants(product_code)').in('student_id', ids).order('confirmed_at', { ascending: false }),
     client.from('v2_batch_enrollments').select('student_id,active').in('student_id', ids).eq('active', true),
-  ]) : [{ data: [], error: null }, { data: [], error: null }];
+    client.from('v2_manual_access').select('student_id,product_code,starts_at,expires_at,revoked_at').in('student_id', ids).order('starts_at', { ascending: false }),
+  ]) : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
   const now = Date.now();
   const rows = profiles.map(profile => {
     let access: DirectoryAccess | null = null;
-    if (!purchases.error) {
-      const own = (purchases.data ?? []).filter(item => item.student_id === profile.id);
+    if (!purchases.error && !manual.error) {
+      const own = [...(purchases.data ?? []), ...(manual.data ?? []).map(item => ({ ...item, confirmed_at: item.starts_at, v2_product_grants: [{ product_code: item.product_code }] }))].filter(item => item.student_id === profile.id).sort((a, b) => Date.parse(b.confirmed_at) - Date.parse(a.confirmed_at));
       const current = own.find(item => !item.revoked_at && Date.parse(item.confirmed_at) <= now && Date.parse(item.expires_at) > now);
       const latest = current ?? own[0];
       access = latest ? {

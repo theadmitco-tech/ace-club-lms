@@ -25,6 +25,14 @@ export async function contentOperation(action: string, input: Record<string, unk
   const {data,error}=await (await createClient()).rpc(name,args);
   if(error?.code==='PT409' || error?.code==='40001') throw new ContentConflictError();
   if(error || !data) throw new Error('The action could not be confirmed. Check the source, current course scope and Admin access.');
+  if (action === 'workspace' && Array.isArray(data.courses) && Array.isArray(data.items)) {
+    const sources = await (await createClient()).from('v2_library_sources').select('section,batch_id');
+    if (sources.error) throw new Error('Shared library settings could not be loaded.');
+    if (sources.data?.length === 3) {
+      const ids = new Set(sources.data.map(source => source.batch_id));
+      return { ...data, courses: data.courses.filter((course: ContentWorkspace['courses'][number]) => ids.has(course.batchId)), items: data.items.filter((item: ContentWorkspace['items'][number]) => item.document.targets.some(target => ids.has(target.batchId))) };
+    }
+  }
   return data;
 }
 export async function readContentWorkspace(): Promise<ContentWorkspace | null> {
