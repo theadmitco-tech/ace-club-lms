@@ -38,7 +38,7 @@ git log --oneline -1          # read this SHA out to Engineering
 ls supabase/migrations/ | tail -3
 ```
 
-Success: the last migration listed is `20261204100000_add_v2_worksheet_question_counts.sql`.
+Success: the last migration listed is `20261204110000_add_v2_batch_seat_limits.sql`.
 
 ## 3. Back up the Production database (required before step 5)
 
@@ -64,11 +64,11 @@ psql "$PROD_DB" -v ON_ERROR_STOP=1 -X -f deliverables/phase7-release-preparation
 
 The SQL Editor works too: Production project → SQL Editor → New query → paste the file → Run.
 
-It lists all 29 migrations with `PRESENT`, `missing` or `with neighbours`, and one decision for the whole list:
+It lists all 30 migrations with `PRESENT`, `missing` or `with neighbours`, and one decision for the whole list:
 
 | Decision column says | Action |
 |---|---|
-| `All markers missing: apply all 29 in order.` | Continue to step 5. |
+| `All markers missing: apply all 30 in order.` | Continue to step 5. |
 | `All markers present: nothing to apply.` | Skip step 5. |
 | `Mixed: stop and send this output to Engineering.` | **Stop.** Send the output. Engineering names the exact files to run. |
 
@@ -112,14 +112,15 @@ for f in \
   20261128100000_add_v2_worksheet_logs.sql \
   20261128110000_add_v2_live_schedule.sql \
   20261128120000_harden_v2_payment_requests.sql \
-  20261204100000_add_v2_worksheet_question_counts.sql
+  20261204100000_add_v2_worksheet_question_counts.sql \
+  20261204110000_add_v2_batch_seat_limits.sql
 do
   echo "== $f"
   psql "$PROD_DB" -v ON_ERROR_STOP=1 -X -q -f "supabase/migrations/$f" || { echo "STOPPED at $f"; break; }
 done
 ```
 
-Success: 29 `==` lines and no `STOPPED`. Then run step 4's presence check again; it must say `All markers present: nothing to apply.`
+Success: 30 `==` lines and no `STOPPED`. Then run step 4's presence check again; it must say `All markers present: nothing to apply.`
 
 Stop if: any file stops. Send Engineering the file name and the error text. Do not re-run earlier files. Restore from the step 3 backup only if Engineering confirms the database is in an unexpected state.
 
@@ -226,7 +227,7 @@ Production never serves files stored in staging. In Production Admin:
 
 1. Course content → upload course PDFs and videos (Free plan file storage is 1 GB per project; report early if the files are larger).
 2. Set the **Number of questions** on each worksheet.
-3. Create and publish batches. Do not copy staging sample sessions, QA accounts or test purchases.
+3. Create and publish batches. Set each live batch's number of live seats on its Students page (eight unless changed). Do not copy staging sample sessions, QA accounts or test purchases.
 
 ## 12. Live checkout
 

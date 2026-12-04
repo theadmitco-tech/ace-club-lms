@@ -11,13 +11,13 @@ Runbook: `deliverables/phase7-release-preparation/RELEASE-RUNBOOK-2026-12-04.md`
 - Course page as the landing page; header of Quant, Verbal, DI, Live classes, Mocks and Practice log. Subjects not purchased lead to Explore courses. Batch names are not shown; students in several batches switch from the account menu.
 - Sessions with pre-class read, recording, post-class read and worksheet. Readings open on the page (Notion, PDFs, Google Docs and Drive, Canva, other embeddable pages). Course reading pages before and after the course.
 - Recordings count as watched at 80%. Session feedback through Tally pauses only the subject it belongs to.
-- Live classes: eight seats per batch, optional. Every enrolled student sees class dates; students with a seat see join details.
+- Live classes: optional, with the number of seats set per batch by Admin (eight unless changed). Every enrolled student sees class dates; students with a seat see join details.
 - Practice log: every worksheet as an answer sheet, worksheet pages with the PDF beside its question log, and a To review list.
 - Mocks per batch, a Help page, and an access-ending notice.
 
 **Admin**
 - Course content authoring and publishing, batches, live schedules and class completion, mocks.
-- Students page with enrolment and "Also give a live seat".
+- Students page with enrolment, "Also give a live seat", and the batch's number of live seats.
 - Number of questions per worksheet, set in the resource editor; it never drops below a question a student has logged.
 - Payments: attention items, recovery and purchase history, labelled with the configured Test or Live mode.
 
@@ -29,7 +29,7 @@ Runbook: `deliverables/phase7-release-preparation/RELEASE-RUNBOOK-2026-12-04.md`
 
 ## Database
 
-29 migrations from `20261018090000_add_v2_product_entitlements.sql` to `20261204100000_add_v2_worksheet_question_counts.sql`, listed in the runbook. They are applied manually through the reviewed process after a Production backup and the read-only preflight; the merge does not run them. Migrations 1–28 are applied on staging; number 29 (worksheet question counts) is applied there before the final Preview check.
+30 migrations from `20261018090000_add_v2_product_entitlements.sql` to `20261204110000_add_v2_batch_seat_limits.sql`, listed in the runbook. They are applied manually through the reviewed process after a Production backup and the read-only preflight; the merge does not run them. Migrations 1–29 are applied on staging; number 30 (live seats per batch) is applied there before the final Preview check.
 
 ## Production settings required before switching V2 on
 
