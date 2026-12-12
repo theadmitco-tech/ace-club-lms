@@ -34,7 +34,7 @@ export default async function V2StudentsPage({ params }: { params: Promise<{ bat
       <h1 className="admin-page-title">{batch?.title ?? 'Batch students'}</h1>
       <p className="admin-page-subtitle">Enrolled students see this batch’s schedule. Only students with active {product} access can be enrolled.</p>
     </header>
-    {live && seats && <SeatLimitField key={`${batchId}:${seats.limit}`} batchId={batchId} limit={seats.limit} taken={seats.taken} />}
+    {live && seats && <SeatLimitField key={batchId} batchId={batchId} limit={seats.limit} taken={seats.taken} />}
     {result.status === 'ready' && batch ? <EnrollmentEditor key={`${identity.id}:${batchId}`} batchId={batchId} options={result.options} product={product} live={live} />
       : <section className={styles.panel} role="alert"><h2>Students could not be loaded</h2><p className={styles.muted}>Check the batch and reload.</p>
         <Link className={styles.secondaryAction} href={`/admin/v2/batches/${batchId}/students`} prefetch={false}>Reload student list</Link></section>}
