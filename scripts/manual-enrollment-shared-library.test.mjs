@@ -3,10 +3,12 @@ import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { withDisposablePostgres } from './helpers/disposable-postgres.mjs';
 import { preparePhase3Database, as, literal, json } from './helpers/v2-phase3-fixture.mjs';
+import { applyLatestMigrations } from './helpers/v2-latest-migrations.mjs';
 
 test('manual access, shared content and one live cohort preserve payment and access boundaries', { timeout: 120000 }, () => withDisposablePostgres(async db => {
   const f = preparePhase3Database(db);
-  for (const file of ['20261113090000_add_v2_sales_catalogue.sql', '20261113100000_add_v2_checkout_ledger.sql', '20261113110000_add_v2_payment_fulfillment.sql', '20261121100000_add_v2_curriculum_links.sql', '20261129110000_add_manual_access_shared_library.sql']) db.apply(file);
+  // Every later migration in name order, which is the order Production receives them.
+  applyLatestMigrations(db);
   const rpc = (actor, name, args = '') => JSON.parse(db.query(as(actor, `select to_jsonb(public.${name}(${args}))`)) || 'null');
   const student = () => { const id = randomUUID(); db.query(`insert into auth.users(id,email) values('${id}','${id}@example.invalid')`); return id; };
   const library = f.batch('quant'), old = f.batch('quant', true), next = f.batch('quant', true);
@@ -87,7 +89,8 @@ test('manual access, shared content and one live cohort preserve payment and acc
 
 test('verified checkout retains paid access and rejects a second live batch before payment', { timeout: 120000 }, () => withDisposablePostgres(async db => {
   const f = preparePhase3Database(db);
-  for (const file of ['20261113090000_add_v2_sales_catalogue.sql', '20261113100000_add_v2_checkout_ledger.sql', '20261113110000_add_v2_payment_fulfillment.sql', '20261121100000_add_v2_curriculum_links.sql', '20261129110000_add_manual_access_shared_library.sql']) db.apply(file);
+  // Every later migration in name order, which is the order Production receives them.
+  applyLatestMigrations(db);
   const library = f.batch('quant'), a = f.batch('quant', true), b = f.batch('verbal', true);
   [library, a, b].forEach(batch => f.publish(batch));
   db.query(as(f.admin, `select public.set_v2_library_source('quant','${library.id}')`));

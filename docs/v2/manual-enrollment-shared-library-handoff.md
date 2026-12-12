@@ -14,7 +14,7 @@ Quant, Verbal and DI each have one published source selected in Admin → Course
 
 ## Migration and activation
 
-New migration: `supabase/migrations/20261129110000_add_manual_access_shared_library.sql`.
+New migration: `supabase/migrations/20261212100000_add_manual_access_shared_library.sql`.
 SHA-256: `1958835b8445f3146d9bbb45f86ae13cc102acce3f11e4fbfa061cca267477f3`.
 
 The migration requires the current Phase 3 payment ledger/fulfillment migrations and `20261121100000_add_v2_curriculum_links.sql`, plus their prerequisites. Deployment review must compare the staging ledger before application. The migration has been rehearsed only against disposable local PostgreSQL. No hosted migration or student-record change was performed.

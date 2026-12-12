@@ -22,19 +22,32 @@ const backend=createServer(async(req,res)=>{try{let body='';for await(const part
 await new Promise(resolve=>backend.listen(0,'127.0.0.1',resolve));
 const root=await createFixtureApp(backend.address().port,true);
 const put=async(file,body)=>{await mkdir(path.dirname(path.join(root,file)),{recursive:true});await writeFile(path.join(root,file),body);};
-const extra=['src/app/admin/v2/students/page.tsx','src/app/admin/v2/students/students.module.css','src/app/admin/page.tsx','src/app/admin/v2/students/[studentId]/page.tsx','src/app/admin/v2/students/[studentId]/studentAccess.module.css'];
+const extra=['src/app/admin/v2/students/ManualEnrollment.tsx','src/app/admin/v2/students/EndLiveBatch.tsx','src/app/admin/v2/students/actions.ts','src/app/admin/v2/students/page.tsx','src/app/admin/v2/students/students.module.css','src/app/admin/page.tsx','src/app/admin/v2/students/[studentId]/page.tsx','src/app/admin/v2/students/[studentId]/studentAccess.module.css'];
 const testedSourceHashes={};for(const file of [...sources,...extra])testedSourceHashes[file]=createHash('sha256').update(await readFile(path.join(repo,file))).digest('hex');
 for(const file of extra){await mkdir(path.dirname(path.join(root,file)),{recursive:true});await copyFile(path.join(repo,file),path.join(root,file));}
 await put('src/app/admin/page.tsx',`import {redirect} from 'next/navigation';export default function Page(){redirect('/admin/v2/content');}`);
 await put('src/app/admin/v2/content/page.tsx',`export default function Page(){return <h1>Course content</h1>}`);
 await put('src/lib/server/v2ContentPublishing.ts',`import {call} from '@/lib/server/fixture';export function isV2ContentPublishingEnabled(){return true;}export async function readContentWorkspace():Promise<{items:{id:string;deleted:boolean;draft_revision:number;published_revision:number|null;document:{title:string}}[];courses:import('@/lib/v2ContentPublishing').ContentCourse[]}>{return call('fixtureContentWorkspace');}`);
 await put('src/utils/supabase/server.ts',`import {call} from '@/lib/server/fixture';
-export async function createClient(){return {from(table:string){if(table!=='profiles')throw Error('Unexpected fixture table');let pattern='';const query={select(_fields:string){return query;},eq(_field:string,_value:string){return query;},ilike(_field:string,value:string){pattern=value;return query;},order(_field:string){return query;},async range(from:number,to:number):Promise<{data:{id:string;full_name:string;email:string;is_active:boolean}[]|null;error:{message:string}|null}>{return call('fixtureStudentDirectory',pattern,from,to);}};return query;}};}`);
+type Row={id:string;full_name:string;email:string;is_active:boolean};
+type ProfileQuery={select(_fields:string):ProfileQuery;eq(_field:string,_value:string):ProfileQuery;ilike(_field:string,value:string):ProfileQuery;order(_field:string,_options?:{ascending?:boolean}):ProfileQuery;range(from:number,to:number):Promise<{data:Row[]|null;error:{message:string}|null}>};
+type ManualRow={id:string;product_code:string;starts_at:string;expires_at:string;revoked_at:string|null;reason:string};
+type ManualQuery={select(_fields:string):ManualQuery;eq(_field:string,_value:string):ManualQuery;order(_field:string,_options?:{ascending?:boolean}):Promise<{data:ManualRow[]|null;error:{message:string}|null}>};
+type Client={from(table:'v2_manual_access'):ManualQuery;from(table:'profiles'):ProfileQuery;rpc(name:string,args?:Record<string,unknown>):Promise<{data:unknown;error:{message:string}|null}>};
+export async function createClient():Promise<Client>{
+  const from=(table:string):ManualQuery|ProfileQuery=>{
+    if(table==='v2_manual_access'){const manual:ManualQuery={select(){return manual;},eq(){return manual;},async order(){return {data:[],error:null};}};return manual;}
+    if(table!=='profiles')throw Error('Unexpected fixture table');
+    let pattern='';const query:ProfileQuery={select(){return query;},eq(){return query;},ilike(_field:string,value:string){pattern=value;return query;},order(){return query;},async range(from:number,to:number){return call('fixtureStudentDirectory',pattern,from,to) as Promise<{data:Row[]|null;error:{message:string}|null}>;}};return query;
+  };
+  // Database functions called directly by Admin actions answer success; these tests do not invoke them.
+  return {from,async rpc(){return {data:null,error:null};}} as Client;
+}`);
 await put('src/lib/server/adminStudentDirectory.ts',`import {call} from '@/lib/server/fixture';export type DirectoryAccess={products:string[];status:'active'|'expired'|'revoked'|'none';expiresAt:string|null};export async function readStudentDirectory(q:string,page:number):Promise<{rows:{id:string;full_name:string|null;email:string|null;is_active:boolean;access:DirectoryAccess|null;batches:number|null}[];hasNext:boolean;error:boolean}>{return call('fixtureStudentDirectory',q,page);}`);
 await put('src/lib/server/v2CourseWorkspace.ts',`export function historyPage(value:unknown){return typeof value==='string'&&/^[1-9]\\d{0,4}$/.test(value)?Number(value):1;}`);
 await put('src/lib/server/adminStudentAccess.ts',`export async function readAdminStudentAccess(studentId:string){const expired=studentId.endsWith('602'),failed=studentId.endsWith('603'),empty=studentId.endsWith('604'),batchFailed=studentId.endsWith('605');return {
 profile:{error:null,data:{full_name:'Synthetic Student',email:'student@example.test',is_active:true}},purchases:{error:failed?'Unavailable':null,data:[{id:'purchase',confirmed_at:'2026-01-01T00:00:00Z',expires_at:expired?'2026-02-01T00:00:00Z':'2027-01-01T00:00:00Z',revoked_at:null,v2_product_grants:[{product_code:'full_batch'}]}]},
-enrollments:{error:batchFailed?'Unavailable':null,data:[{batch_id:'${id(10)}',active:true}]},registrations:{error:null,data:[{batch_id:'${id(10)}',active:false}]},batches:{status:'ready',drafts:(empty?[]:[
+enrollments:{error:batchFailed?'Unavailable':null,data:[{batch_id:'${id(10)}',active:true,revision:1}]},registrations:{error:null,data:[{batch_id:'${id(10)}',active:false,revision:1}]},batches:{status:'ready',drafts:(empty?[]:[
 {id:'${id(10)}',productCode:'full_course',title:'Synthetic live batch',events:[{kind:'live'}]},
 {id:'${id(11)}',productCode:'full_course',title:'Full Course · Learning library',events:[]},
 {id:'${id(12)}',productCode:'di',title:'DI · Learning library',events:[{kind:'outline'}]},
