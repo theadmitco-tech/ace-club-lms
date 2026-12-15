@@ -11,9 +11,9 @@ export const V2_HELP_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const V2_HELP_PHONE = /^\+?[0-9][0-9 ()-]{5,28}[0-9]$/;
 
 export const V2_DEFAULT_HELP_QUESTIONS: V2HelpQuestion[] = [
-  { question: 'Why are some of my sessions locked?', answer: 'After you watch most of a recording, or after a live class you were registered for, we ask for quick feedback on that session. Until you send it, the other sessions in that subject pause. The session itself and your other subjects stay open. Sending feedback, or “I didn’t attend” for a live class you missed, reopens everything straight away.' },
   { question: 'How do I join a live class?', answer: 'Open Live classes at the top. A Join class button appears 15 minutes before the class starts. Live classes are for students with a live seat; every recording is available to everyone in the course.' },
-  { question: 'The recording for a session isn’t there yet.', answer: 'Recordings are added after the class. You can still give feedback for a class you missed by choosing “I didn’t attend”; you don’t need to watch the recording first.' },
+  { question: 'The recording for a session isn’t there yet.', answer: 'Recordings are added after the class. Everything else in the session is ready to use in the meantime.' },
+  { question: 'How do I give feedback on a class?', answer: 'Open the session and choose “Give class feedback”. It opens a short form in a new tab. Feedback is optional, and nothing in your course waits for it.' },
   { question: 'I watched a recording on another site. How do I mark it?', answer: 'Open the recording from its session and press “I’ve watched this recording” when you’re done.' },
   { question: 'Where do I find the weekly schedule?', answer: 'Open Study Plan at the top. It lists every week’s classes, and each class opens its session.' },
 ];

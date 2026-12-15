@@ -175,10 +175,6 @@ async function test(name, run, mobile = false) {
   finally { await context.close(); }
 }
 async function noOverflow(page) { assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); }
-async function rating(page) {
-  await page.getByRole('radiogroup', { name: 'How useful was this session?' }).getByRole('radio', { name: '4 out of 5', exact: true }).check();
-  await page.getByRole('radiogroup', { name: 'How clear was this session?' }).getByRole('radio', { name: '4 out of 5', exact: true }).check();
-}
 async function runTests() {
   await test('Student navigation leads with study destinations and keeps account pages in the menu',async page=>{
     await page.goto(origin+'/header');const nav=page.getByRole('navigation',{name:'Student navigation'});
@@ -219,43 +215,19 @@ async function runTests() {
     await page.getByRole('button', { name: 'Open Quant 4', exact: true }).getByText('Last opened', { exact: true }).waitFor();
     await noOverflow(page);
   });
-  await test('Quant feedback greys other Quant while current resources and other subjects remain available', async page => {
-    state.obligations = [obligation()];
-    await page.goto(origin);await page.screenshot({path:path.join(output,'student-feedback-gate.png'),fullPage:true});
-    assert.equal(await page.getByRole('button', { name: 'Open Quant 5', exact: true }).isDisabled(), true);
-    assert.equal(await page.getByRole('button', { name: 'Open Quant 4', exact: true }).isEnabled(), true);
-    for (const title of ['Pre-class read', 'Recording', 'Post-class read', 'Worksheet']) await page.getByText(title, { exact: true }).first().waitFor();
-    await page.getByRole('group',{name:'Course subjects',exact:true}).getByRole('button',{name:'Verbal',exact:true}).click();await page.getByRole('button', { name: 'Open Verbal 1', exact: true }).click();
-    await page.getByRole('article', { name: 'Session content: Verbal 1' }).waitFor();
-    await page.getByRole('group',{name:'Course subjects',exact:true}).getByRole('button',{name:'DI',exact:true}).click();await page.getByRole('button', { name: 'Open DI 1', exact: true }).click();
-    await page.getByRole('article', { name: 'Session content: DI 1' }).waitFor();
-    assert.equal(state.obligations.length, 1); await noOverflow(page);
+  await test('Earlier feedback records never lock a session or ask for feedback; each session offers the class feedback form', async page => {
+    state.obligations = [obligation(), obligation(quant5, 'recording', 2)];
+    await page.goto(origin); await page.getByRole('article', { name: 'Session content: Quant 4' }).waitFor();
+    for (const name of ['Open Quant 4', 'Open Quant 5']) assert.equal(await page.getByRole('button', { name, exact: true }).isEnabled(), true);
+    assert.equal(await page.getByRole('button', { name: /^Give feedback for/ }).count(), 0);
+    assert.equal(await page.getByRole('region', { name: 'Required session feedback' }).count(), 0);
+    assert.equal(await page.getByText(/How feedback works|Feedback due/).count(), 0);
+    const form = page.getByRole('article', { name: 'Session content: Quant 4' }).getByRole('link', { name: 'Give class feedback', exact: true });
+    assert.equal(await form.getAttribute('href'), 'https://tally.so/r/bZ7RWo'); assert.equal(await form.getAttribute('target'), '_blank');
+    await page.getByRole('button', { name: 'Open Quant 5', exact: true }).click(); await page.getByRole('article', { name: 'Session content: Quant 5' }).waitFor();
+    await page.screenshot({ path: path.join(output, 'student-class-feedback-link.png'), fullPage: true });
+    assert.equal(state.calls.filter(c => c.action === 'feedback').length, 0); await noOverflow(page);
   }, true);
-  await test('Confirmed feedback releases the applicable subject gate', async page => {
-    state.obligations = [obligation()]; await page.goto(origin);
-    await page.getByRole('button', { name: 'Give feedback for Quant 4', exact: true }).click(); await rating(page);
-    await page.screenshot({ path: path.join(output, 'student-feedback-form.png'), fullPage: true });
-    await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
-    await until(async () => assert.equal(await page.getByRole('button', { name: 'Open Quant 5', exact: true }).isEnabled(), true));
-    assert.equal(state.submissions.length, 1); assert.equal(state.submissions[0].response.attendance, 'recording');
-  });
-  await test('Interrupted feedback preserves its request identifier and avoids duplicate submissions', async page => {
-    state.obligations = [obligation()]; state.interruptOnce = true; await page.goto(origin);
-    await page.getByRole('button', { name: 'Give feedback for Quant 4', exact: true }).click(); await rating(page);
-    await page.getByRole('button', { name: 'Send feedback', exact: true }).click(); await page.getByRole('form', { name: 'Feedback for Quant 4', exact: true }).getByRole('alert').waitFor();
-    await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
-    await until(async () => assert.equal(await page.getByRole('button', { name: 'Open Quant 5', exact: true }).isEnabled(), true));
-    const attempts = state.calls.filter(c => c.action === 'feedback'); assert.equal(attempts.length, 2); assert.equal(attempts[0].requestId, attempts[1].requestId); assert.equal(state.submissions.length, 1);
-  });
-  await test('Multiple current obligations remain independently visible after one response', async page => {
-    state.obligations = [obligation(), obligation(quant5, 'recording', 2)]; await page.goto(origin);
-    await page.getByRole('button', { name: 'Give feedback for Quant 4', exact: true }).click(); await rating(page);
-    await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
-    await until(async () => assert.equal(state.obligations.length, 1));
-    await page.getByRole('button', { name: 'Give feedback for Quant 5', exact: true }).waitFor();
-    assert.equal(await page.getByRole('button', { name: 'Open Quant 5', exact: true }).isEnabled(), true);
-    await until(async () => assert.equal(await page.getByRole('button', { name: 'Open Quant 4', exact: true }).isDisabled(), true));
-  });
   await test('Registered live classes separate what is on now, coming up and past', async page => {
     const at = minutes => new Date(Date.now() + minutes * 60000).toISOString();
     state.liveRegistered = true;
@@ -268,7 +240,7 @@ async function runTests() {
     for (const heading of ['Coming up', 'Past classes']) await page.getByRole('heading', { name: heading, exact: true }).waitFor();
     assert.equal(await page.getByRole('link', { name: 'Join class', exact: true }).getAttribute('href'), `/schedule/v2/${batchId}/live/${id(951)}`);
     assert.equal(await page.getByRole('link', { name: 'Class details', exact: true }).count(), 1);
-    assert.equal(await page.getByRole('listitem').filter({ hasText: 'Earlier DI class' }).getByRole('link').count(), 0);
+    assert.deepEqual(await page.getByRole('listitem').filter({ hasText: 'Earlier DI class' }).getByRole('link').allTextContents(), ['Give class feedback ↗']);
     await page.screenshot({ path: path.join(output, 'student-live-classes.png'), fullPage: true });
     assert.equal(state.calls.length, 0);
   });
@@ -293,35 +265,31 @@ async function runTests() {
     assert.equal(await panel.getByRole('link', { name: /Add to calendar/ }).count(), 1, 'only the upcoming class');
     await noOverflow(page);
   }, true);
-  await test('Missed live feedback requires no ratings or recording and makes no attendance claim', async page => {
+  await test('A past live class without a recording asks for nothing and links the optional feedback form', async page => {
     state.liveRegistered = true; state.noRecording = true; const due = obligation(quant4, 'live'); state.obligations = [due];
     state.liveEvents = [{ key: due.eventKey, title: 'Quant live class', section: 'quant', startsAt: '2026-11-02T08:00:00Z', endsAt: '2026-11-02T09:00:00Z', completedAt: '2026-11-02T10:00:00Z', sessionKey: quant4 }];
     await page.goto(origin);
     const pending = page.getByRole('listitem', { name: 'Recording' }).getByRole('status');
     await pending.getByText('The recording isn’t available yet', { exact: true }).waitFor();
-    await pending.getByText(/If you missed the live class, choose “I didn’t attend”/).waitFor();
+    await pending.getByText('It will appear here once it’s added. Everything else in this session is ready.', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Live classes', exact: true }).click();
-    for (const name of ['Join class', 'Class details']) assert.equal(await page.getByRole('link', { name, exact: true }).count(), 0);
-    await page.getByRole('button', { name: 'Give feedback or report a missed class', exact: true }).click();
-    await page.getByRole('radio', { name: 'I didn’t attend', exact: true }).check();
-    assert.equal(await page.getByLabel('How useful was this session?').count(), 0);
-    await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
-    await until(async () => assert.equal(state.submissions.length, 1));
-    assert.deepEqual(state.submissions[0].response, {usefulness:null,clarity:null,comment:'',attendance:'missed'});
+    const row = page.getByRole('listitem').filter({ hasText: 'Quant live class' });
+    assert.equal(await row.getByRole('link', { name: /Give class feedback/ }).getAttribute('href'), 'https://tally.so/r/bZ7RWo');
+    assert.equal(await page.getByRole('button', { name: 'Give feedback or report a missed class', exact: true }).count(), 0);
     await page.getByRole('button', { name: 'Recordings & materials', exact: true }).click();
-    await until(async () => assert.equal(await page.getByRole('button', { name: 'Open Quant 5', exact: true }).isEnabled(), true));
+    assert.equal(await page.getByRole('button', { name: 'Open Quant 5', exact: true }).isEnabled(), true);
+    assert.equal(state.submissions.length, 0);
   }, true);
-  await test('Unsupported recording uses an explicit self-report and only confirmed feedback state', async page => {
+  await test('Unsupported recording uses an explicit self-report and never locks the next session', async page => {
     state.externalRecording = true; await page.goto(origin);
     await page.getByRole('button', { name: 'Recording options', exact: true }).click();
-    const confirm = page.getByRole('button', { name: 'I’ve watched this recording', exact: true });
-    assert.equal(state.obligations.length, 0, 'opening the recording alone creates no feedback obligation');
-    await confirm.click();
-    await page.getByRole('button', { name: 'Give feedback for Quant 4', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'I’ve watched this recording', exact: true }).click();
+    await page.getByText('Marked as watched.', { exact: true }).waitFor();
     assert.equal(state.calls.filter(c=>c.action==='watch-report').length,1);
-    assert.equal(await page.getByRole('button', { name: 'Open Quant 5', exact: true }).isDisabled(),true);
+    assert.equal(await page.getByRole('button', { name: /^Give feedback for/ }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'Open Quant 5', exact: true }).isEnabled(),true);
   });
-  await test('Supported player sends observed positions and waits for confirmed feedback due', async page => {
+  await test('Supported player sends observed positions and keeps every session open', async page => {
     await page.addInitScript(() => {
       window.__syntheticPlayback = {position:0,duration:10,playing:true,change:null};
       window.YT = {Player: class {
@@ -334,23 +302,23 @@ async function runTests() {
     });
     await page.goto(origin); await page.getByRole('button',{name:'Watch here',exact:true}).click();
     await until(async()=>assert.equal(state.calls.filter(c=>c.action==='watch-sample').length,1));
-    assert.equal(state.obligations.length,0);
+    await page.getByText('Your progress saves as you watch.', { exact: true }).waitFor();
     for (const position of [5,8]) {
       await page.evaluate(value=>{window.__syntheticPlayback.position=value;window.__syntheticPlayback.change();},position);
       await until(async()=>assert.ok(state.calls.some(c=>c.action==='watch-sample' && c.positionSeconds===position)));
     }
-    await page.getByRole('button',{name:'Give feedback for Quant 4',exact:true}).waitFor();
+    await page.getByText('You’ve watched most of this session.', { exact: true }).waitFor();
     assert.equal(state.calls.filter(c=>c.action==='watch-start').length,1);
     assert.deepEqual(state.calls.filter(c=>c.action==='watch-sample').map(c=>c.positionSeconds),[0,5,8]);
-    assert.equal(state.submissions.length,0);
-    assert.equal(await page.getByRole('button',{name:'Open Quant 5',exact:true}).isDisabled(),true);
+    assert.equal(await page.getByRole('button', { name: /^Give feedback for/ }).count(), 0);
+    assert.equal(await page.getByRole('button',{name:'Open Quant 5',exact:true}).isEnabled(),true);
   });
-  await test('Repeated watched self-report with completed feedback never creates a false gate', async page => {
+  await test('Repeated watched self-report never mentions feedback', async page => {
     state.externalRecording=true; state.feedbackAlreadyComplete=true;
     await page.goto(origin); await page.getByRole('button',{name:'Recording options',exact:true}).click();
     await page.getByRole('button',{name:'I’ve watched this recording',exact:true}).click();
-    await page.getByText('Marked as watched. You’ve already given feedback for this session.').waitFor();
-    assert.equal(state.obligations.length,0); assert.equal(state.submissions.length,0);
+    await page.getByText('Marked as watched.', { exact: true }).waitFor();
+    assert.equal(state.submissions.length,0);
     assert.equal(await page.getByRole('button',{name:'Open Quant 5',exact:true}).isEnabled(),true);
   });
   await test('Course page offers Mocks next to the learning routes and fits a narrow screen', async page => {
