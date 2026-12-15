@@ -7,7 +7,7 @@ import {
 } from '@dnd-kit/core';
 import { useAdminDraftGuard } from '@/components/AdminDraftNavigation';
 import {
-  parseV2StudyPlan, V2_STUDY_PLAN_DAYS, V2_STUDY_PLAN_MAX_WEEKS, V2_STUDY_PLAN_SECTIONS, v2StudyPlanDates, v2StudyPlanFriday,
+  parseV2StudyPlan, V2_STUDY_PLAN_MAX_WEEKS, V2_STUDY_PLAN_SECTIONS,
   v2StudyPlanLabel, v2StudyPlanSessionParts,
   type V2LibrarySession, type V2StudyPlan, type V2StudyPlanClass, type V2StudyPlanRecord, type V2StudyPlanSection, type V2StudyPlanWeek,
 } from '@/lib/v2StudyPlan';
@@ -25,7 +25,7 @@ const parseSlot = (id: string): Slot | null => {
   return match ? { week: Number(match[1]), day: Number(match[2]) } : null;
 };
 const sameSlot = (a: Slot | null, b: Slot | null) => !!a && !!b && a.week === b.week && a.day === b.day;
-const slotName = (slot: Slot) => `Week ${slot.week}${slot.day === -1 ? '' : ` · ${V2_STUDY_PLAN_DAYS[slot.day].short}`}`;
+const slotName = (slot: Slot) => `Week ${slot.week}${slot.day === -1 ? '' : ` · class ${slot.day + 1}`}`;
 const subjectOf = (item: Item) => item.kind === 'session' ? item.section : item.kind;
 const itemLabel = (item: Item) => item.kind === 'session' ? v2StudyPlanLabel(item) : item.kind === 'mock' ? 'Mock' : 'Programme';
 
@@ -60,7 +60,6 @@ export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable 
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [fridayInput, setFridayInput] = useState(initial.plan.firstFriday);
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 6 } }));
 
   const tray = useMemo<TraySession[]>(() => sessions.map(session => {
@@ -152,15 +151,8 @@ export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable 
     change({ ...plan, weeks: plan.weeks.filter((_, i) => i !== index) }, `Week ${index} removed; later weeks moved up.`);
   }
 
-  function changeFriday(value: string) {
-    setFridayInput(value);
-    const date = new Date(`${value}T00:00:00Z`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(date.getTime()) || date.getUTCDay() !== 5) { setError('Week 1 must start on a Friday.'); return; }
-    change({ ...plan, firstFriday: value }, `Week 1 now starts ${v2StudyPlanDates(value)}.`);
-  }
-
   function discard() {
-    setPlan(saved.plan); setFridayInput(saved.plan.firstFriday); setPicked(null); setEditing(null); setError('');
+    setPlan(saved.plan); setPicked(null); setEditing(null); setError('');
     setMessage('Changes discarded.');
   }
 
@@ -170,7 +162,7 @@ export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable 
     const result = await saveStudyPlanAction(current, saved.revision).catch(() => ({ status: 'error' as const, message: 'The Study Plan could not be saved. Check your connection and try again.' }));
     setSaving(false);
     if (result.status !== 'saved') { setError(result.message); return; }
-    setSaved(result.record); setPlan(result.record.plan); setFridayInput(result.record.plan.firstFriday);
+    setSaved(result.record); setPlan(result.record.plan);
     setMessage('Saved. Students now see this plan.');
   }
 
@@ -188,7 +180,6 @@ export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable 
   const placedCount = (section: V2StudyPlanSection) => tray.filter(s => s.section === section && s.number && findSession(plan, section, s.number)).length;
   const activeItem = dragging ? itemFrom(dragging) : null;
   const pickedItem = picked ? itemFrom(picked) : null;
-  const lastFriday = v2StudyPlanFriday(plan, plan.weeks.length - 1);
 
   return <div className={styles.workspace}>
     <header className={styles.header}>
@@ -242,19 +233,14 @@ export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable 
         </Tray>
 
         <section className={styles.board} aria-label="Weeks">
-          <div className={styles.settings}>
-            <label>Week 1 starts<input type="date" value={fridayInput} onChange={event => changeFriday(event.target.value)} aria-describedby="study-plan-times" /></label>
-            <p id="study-plan-times">{lastFriday && `Last week: ${v2StudyPlanDates(lastFriday)}. `}Fridays 8–10 PM · Saturdays and Sundays 10 AM–12 PM, IST.</p>
-          </div>
           {pickedItem && <div className={styles.pickBar} role="note"><span>Placing <strong>{itemLabel(pickedItem)}{pickedItem.kind === 'session' ? ` · ${topicOf(pickedItem) ?? pickedItem.title}` : ''}</strong>: choose Place here on any day.</span>
             <button type="button" onClick={() => { setPicked(null); setMessage('Move cancelled.'); }}>Cancel</button></div>}
           <ol className={styles.weeks}>
             {plan.weeks.map((week, index) => {
-              const friday = v2StudyPlanFriday(plan, index);
               const filled = week.layout === 'days' ? week.days.filter(Boolean).length : week.whole ? 1 : 0;
               return <li key={index} className={styles.week}>
                 <div className={styles.weekHead}>
-                  <div><h3>Week {index}</h3><span>{friday ? v2StudyPlanDates(friday) : 'Before the course'}</span></div>
+                  <div><h3>Week {index}</h3>{index === 0 && <span>Before the course</span>}</div>
                   <div className={styles.layoutToggle} role="group" aria-label={`Week ${index} layout`}>
                     <button type="button" aria-pressed={week.layout === 'days'} onClick={() => setLayout(index, 'days')}>3 days</button>
                     <button type="button" aria-pressed={week.layout === 'whole'} onClick={() => setLayout(index, 'whole')} disabled={week.layout === 'days' && filled > 1}
@@ -267,7 +253,7 @@ export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable 
                 <div className={week.layout === 'whole' ? styles.whole : styles.days}>
                   {(week.layout === 'whole' ? [-1] : [0, 1, 2]).map(day => {
                     const slot = { week: index, day }, item = itemAt(plan, slot), id = slotId(slot);
-                    return <DaySlot key={day} id={id} day={day} picked={!!picked && picked !== id} onPlace={() => picked && place(picked, slot)}
+                    return <DaySlot key={day} id={id} picked={!!picked && picked !== id} onPlace={() => picked && place(picked, slot)}
                       placeLabel={pickedItem ? `Place ${itemLabel(pickedItem)} in ${slotName(slot)}` : ''}>
                       {item && <PlacedCard id={id} item={item} title={item.kind === 'session' ? topicOf(item) ?? item.title : item.title}
                         missing={item.kind === 'session' && !sessionsUnavailable && !topicOf(item)} picked={picked === id} editing={editing === id}
@@ -306,10 +292,9 @@ function TrayChip({ id, subject, label, title, meta, placed, picked, onPick, com
   </button>;
 }
 
-function DaySlot({ id, day, picked, onPlace, placeLabel, children }: { id: string; day: number; picked: boolean; onPlace: () => void; placeLabel: string; children: ReactNode }) {
+function DaySlot({ id, picked, onPlace, placeLabel, children }: { id: string; picked: boolean; onPlace: () => void; placeLabel: string; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   return <div ref={setNodeRef} className={styles.slot} data-slot={id} data-over={isOver || undefined} data-empty={!children || undefined}>
-    {day >= 0 && <p className={styles.dayName}>{V2_STUDY_PLAN_DAYS[day].day}<span>{V2_STUDY_PLAN_DAYS[day].time}</span></p>}
     {children || <div className={styles.drop}>{picked ? '' : 'Drop a class here'}</div>}
     {picked && <button type="button" className={styles.placeHere} onClick={onPlace} aria-label={placeLabel}>Place here</button>}
   </div>;

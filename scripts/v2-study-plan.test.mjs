@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  V2_DEFAULT_STUDY_PLAN as plan, parseV2StudyPlan, v2StudyPlanHref, v2StudyPlanCurrentWeek, v2StudyPlanDates, v2StudyPlanFriday,
-  v2StudyPlanSessionParts, v2IndiaDate,
+  V2_DEFAULT_STUDY_PLAN as plan, parseV2StudyPlan, v2StudyPlanHref, v2StudyPlanSessionParts,
 } from '../src/lib/v2StudyPlan.ts';
 
 const quant = { batchId: 'b-quant', sessions: [
@@ -24,20 +23,10 @@ test('timetable classes open the student session with the same subject and numbe
   assert.equal(v2StudyPlanHref(plan.weeks[0].whole, []), '/mocks');
 });
 
-test('weeks run Friday to Sunday from the first Friday, and the current week follows Indian time', () => {
+test('the built-in plan has week 0 and eight weeks of classes', () => {
   assert.equal(plan.weeks.length, 9);
-  assert.equal(v2StudyPlanFriday(plan, 0), null);
-  assert.equal(v2StudyPlanFriday(plan, 8), '2027-02-19');
-  assert.equal(v2StudyPlanDates('2027-01-01'), '1–3 Jan');
-  assert.equal(v2StudyPlanDates('2027-01-29'), '29–31 Jan');
-  assert.equal(v2StudyPlanDates('2027-04-30'), '30 Apr–2 May');
-  assert.equal(v2StudyPlanCurrentWeek(plan, '2026-12-15'), 0);
-  assert.equal(v2StudyPlanCurrentWeek(plan, '2026-12-28'), 1);
-  assert.equal(v2StudyPlanCurrentWeek(plan, '2027-01-03'), 1);
-  assert.equal(v2StudyPlanCurrentWeek(plan, '2027-02-21'), 8);
-  assert.equal(v2StudyPlanCurrentWeek(plan, '2027-03-01'), null);
-  assert.equal(v2StudyPlanCurrentWeek({ ...plan, firstFriday: '2027-01-08' }, '2027-01-03'), 0);
-  assert.equal(v2IndiaDate(Date.parse('2027-01-03T19:00:00Z')), '2027-01-04'); // 00:30 IST on Monday
+  assert.equal(plan.weeks[0].layout, 'whole');
+  assert.ok(plan.weeks.slice(1, 8).every(week => week.layout === 'days' && week.days.length === 3));
 });
 
 test('session titles give the class number and topic', () => {

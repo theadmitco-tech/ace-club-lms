@@ -437,7 +437,7 @@ async function runTests() {
     await page.getByRole('link').filter({ hasText: 'Quant topic 2' }).waitFor(); // the session's own topic
     await page.getByText('Session coming soon', { exact: true }).waitFor();
     assert.deepEqual(await page.getByRole('link').filter({ hasText: /(Diagnostic|Mid-Course|End-of-Course) Mock/ }).evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/mocks', '/mocks', '/mocks']);
-    assert.equal(await page.locator('li[aria-current="date"] h2').textContent(), 'Week 2');
+    assert.equal(await page.locator('[aria-current="date"]').count(), 0); assert.equal(await page.getByText(/This week|Friday|Saturday|Sunday|\d+–\d+ (Jan|Feb)/).count(), 0); // no dates or days
     await page.getByRole('link').filter({ hasText: 'Data Sufficiency' }).click(); await page.waitForURL(`**/schedule/v2/${batchId}?subject=di&session=${id(641)}`);
   });
   await test('Study Plan reads cleanly on a laptop', async page => {

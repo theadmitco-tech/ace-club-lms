@@ -65,10 +65,6 @@
 
 /* Board of weeks */
 .board { display: grid; gap: 12px; min-width: 0; }
-.settings { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
-.settings label { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; }
-.settings input { min-height: 40px; padding: 7px 10px; border: 1px solid #cbd7ca; border-radius: 8px; font: inherit; font-size: 14px; color: inherit; background: #fff; }
-.settings p { margin: 0; font-size: 12.5px; color: var(--muted); }
 .pickBar { position: sticky; top: 96px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px;
   border-radius: 10px; background: #1f4d3e; color: #fff; font-size: 13.5px; box-shadow: 0 8px 24px #1f3a2c33; }
 .pickBar button { min-height: 36px; padding: 6px 14px; border: 1px solid #ffffff66; border-radius: 7px; background: transparent; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
@@ -86,11 +82,9 @@
 .days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .whole { display: grid; }
 
-.slot { position: relative; display: grid; grid-template-rows: auto 1fr; gap: 6px; min-width: 0; min-height: 104px; padding: 6px; margin: -6px; border-radius: 12px; transition: background-color .12s; }
-.whole .slot { grid-template-rows: 1fr; min-height: 76px; }
+.slot { position: relative; display: grid; min-width: 0; min-height: 84px; padding: 6px; margin: -6px; border-radius: 12px; transition: background-color .12s; }
+.whole .slot { min-height: 76px; }
 .slot[data-over] { background: #e3efe7; }
-.dayName { display: flex; justify-content: space-between; gap: 6px; margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.dayName span { font-weight: 500; letter-spacing: 0; text-transform: none; }
 .drop { display: grid; place-items: center; min-height: 72px; border: 1.5px dashed #d3ddd7; border-radius: 10px; color: #8d9b93; font-size: 12.5px; }
 .slot[data-over] .drop { border-color: var(--green); color: var(--green); background: #fff; }
 .placeHere { position: absolute; inset: 6px; z-index: 2; display: grid; place-items: center; border: 2px dashed var(--green); border-radius: 10px; background: #f1f7f3e6; color: #1f4d3e;

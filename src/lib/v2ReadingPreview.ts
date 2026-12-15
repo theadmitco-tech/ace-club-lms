@@ -1,10 +1,28 @@
+/** Notion addresses: notion.so, the newer notion.com app address and public notion.site workspaces. */
+export const isV2NotionHost = (host: string) => ['notion.so', 'notion.site', 'notion.com'].some(domain => host === domain || host.endsWith(`.${domain}`));
+
+/** The public site of the course workspace, used for links copied from the Notion app, which need a Notion login. */
+export const V2_NOTION_PUBLIC_SITE = 'nebula-darkness-356.notion.site';
+
+/**
+ * Public addresses of a published Notion page: the embed for the course page and the page itself for a
+ * new tab. Links from the Notion app (notion.so, app.notion.com) open only for workspace members, so
+ * they are mapped to the workspace's public site.
+ */
+export function v2NotionPublicLinks(source: string): { embed: string; page: string } | null {
+  const id = v2ReadingPageId(source);
+  if (!id) return null;
+  const host = new URL(source).hostname;
+  const site = host.endsWith('.notion.site') ? host : V2_NOTION_PUBLIC_SITE;
+  return { embed: `https://${site}/ebd//${id}`, page: `https://${site}/${id}` };
+}
+
 /** Recognized Notion URLs supply candidate identifiers; provider content is validated separately. */
 export function v2ReadingPageId(source: string): string | null {
   try {
     const url = new URL(source);
     if (url.protocol !== 'https:' || url.username || url.password || url.port
-      || !(url.hostname === 'notion.so' || url.hostname.endsWith('.notion.so')
-        || url.hostname === 'notion.site' || url.hostname.endsWith('.notion.site'))) return null;
+      || !isV2NotionHost(url.hostname)) return null;
     // Legacy public embeds retain their source URL; only the candidate page ID
     // reaches the provider API, whose response must validate the actual page.
     if (url.pathname.split('/').includes('ebd')) {

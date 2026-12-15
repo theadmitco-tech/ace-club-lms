@@ -123,3 +123,15 @@ test('empty content and provider/auth faults fail privately and can be retried',
   for(const source of [`https://notion.so.evil.test/ebd/${pageId}`,`https://notion.so/ebd///${pageId}`,`https://notion.so/ebd/${pageId}/other`])assert.equal(helpers.v2ReadingPageId(source),null);
   assert.equal(helpers.hasV2ReadingContent({},pageId),false);
  });
+
+test('Notion links from the app map to the public site for the embed and the new tab', async () => {
+  const { v2NotionPublicLinks, v2ReadingPageId } = await import('../src/lib/v2ReadingPreview.ts');
+  const id = '3694e51784b8801ca367c2dbe014048f';
+  assert.equal(v2ReadingPageId(`https://app.notion.com/p/RC-Inference-Questions-${id}?source=copy_link`), id);
+  assert.deepEqual(v2NotionPublicLinks(`https://app.notion.com/p/RC-Inference-Questions-${id}?source=copy_link`),
+    { embed: `https://nebula-darkness-356.notion.site/ebd//${id}`, page: `https://nebula-darkness-356.notion.site/${id}` });
+  assert.deepEqual(v2NotionPublicLinks(`https://www.notion.so/team/Page-${id}`).page, `https://nebula-darkness-356.notion.site/${id}`);
+  assert.deepEqual(v2NotionPublicLinks(`https://other.notion.site/ebd//${id}`), { embed: `https://other.notion.site/ebd//${id}`, page: `https://other.notion.site/${id}` });
+  assert.equal(v2NotionPublicLinks(`https://notion.example.com/p/${id}`), null);
+  assert.equal(v2NotionPublicLinks('https://example.com/reading'), null);
+});

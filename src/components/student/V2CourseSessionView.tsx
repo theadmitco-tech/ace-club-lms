@@ -3,7 +3,7 @@
 import { courseReadmePosition } from '@/lib/v2CourseReadmes';
 import dynamic from 'next/dynamic';
 import { Component, Fragment, useEffect, useId, useState, type ReactNode } from 'react';
-import { v2ReadingPageId } from '@/lib/v2ReadingPreview';
+import { v2NotionPublicLinks, v2ReadingPageId } from '@/lib/v2ReadingPreview';
 import { v2ReadingEmbed } from '@/lib/v2ReadingEmbed';
 import { v2SessionStages, v2CourseResourceHref } from '@/lib/v2SessionPresentation';
 import { getYoutubeEmbedUrl } from '@/lib/youtube';
@@ -67,7 +67,7 @@ export function SessionResource({ item, kind, mode, readingEndpoint, sessionKey,
         {playable ? <button type="button" className={styles.primaryAction} aria-expanded={open} onClick={() => { setOpen(!open); if (!open) markOpened(); }}>
           {open ? 'Close resource' : reading ? 'Read here' : learning && v2RecordingSource(source).kind === 'external' ? 'Recording options' : 'Watch here'}
         </button> : <a className={styles.primaryAction} href={source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`}>{kind === 'materials' ? 'Open worksheet' : 'Open'} <span aria-hidden="true">↗</span></a>}
-        {playable && <a className={styles.newTab} onClick={markOpened} href={source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`} title="Open in a new tab"><span aria-hidden="true">↗</span></a>}
+        {playable && <a className={styles.newTab} onClick={markOpened} href={(reading && pageId ? v2NotionPublicLinks(item.url)?.page : null) ?? source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`} title="Open in a new tab"><span aria-hidden="true">↗</span></a>}
       </div>}
     </div>
     {!source ? <p role="alert">A valid resource source and authorized course context are required.</p> : <>
