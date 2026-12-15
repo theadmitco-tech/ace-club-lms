@@ -2,7 +2,7 @@
 
 import { courseReadmePosition } from '@/lib/v2CourseReadmes';
 import dynamic from 'next/dynamic';
-import { Component, Fragment, useState, type ReactNode } from 'react';
+import { Component, Fragment, useEffect, useId, useState, type ReactNode } from 'react';
 import { v2ReadingPageId } from '@/lib/v2ReadingPreview';
 import { v2ReadingEmbed } from '@/lib/v2ReadingEmbed';
 import { v2SessionStages, v2CourseResourceHref } from '@/lib/v2SessionPresentation';
@@ -26,11 +26,25 @@ class ContentBoundary extends Component<{ children: ReactNode }, { failed: boole
   }
 }
 
+// Opening a resource closes any other open one on the page. Each Notion reading embeds a full Notion
+// page, and several open at once exhausted Safari's memory and crashed the tab.
+const RESOURCE_OPENED = 'v2-course-resource-opened';
+function useSingleOpen() {
+  const id = useId(), [open, setOpenState] = useState(false);
+  useEffect(() => {
+    const closeOthers = (event: Event) => { if ((event as CustomEvent<string>).detail !== id) setOpenState(false); };
+    window.addEventListener(RESOURCE_OPENED, closeOthers);
+    return () => window.removeEventListener(RESOURCE_OPENED, closeOthers);
+  }, [id]);
+  const setOpen = (next: boolean) => { setOpenState(next); if (next) window.dispatchEvent(new CustomEvent(RESOURCE_OPENED, { detail: id })); };
+  return [open, setOpen] as const;
+}
+
 export function SessionResource({ item, kind, mode, readingEndpoint, sessionKey, batchId, learning }: {
   item: V2SessionContentItem; kind: V2SessionContentKind; mode: 'admin-preview' | 'student'; readingEndpoint?: string;
   sessionKey: string; batchId?: string; learning?: V2ResourceLearning;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useSingleOpen();
   const source = v2CourseResourceHref(item.url, { mode, sessionKey, batchId, itemKey: item.key });
   const pageId = v2ReadingPageId(item.url);
   // Everything on the course reading pages is reading, including their materials.
