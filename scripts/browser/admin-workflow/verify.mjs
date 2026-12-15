@@ -145,7 +145,7 @@ try{
   await page.getByRole('textbox',{name:'Email'}).fill('team@example');await page.getByText('Enter a full email address',{exact:false}).waitFor();
   await page.getByRole('button',{name:'Save changes',exact:true}).click();await page.getByRole('alert').filter({hasText:'Some fields need attention'}).waitFor();assert.equal(state.help,undefined);
   await page.getByRole('textbox',{name:'Email'}).fill('team@example.com');await page.getByRole('textbox',{name:'Phone'}).fill('+91 98765 43210');
-  await page.getByRole('button',{name:'+ Add question',exact:true}).click();
+  await page.getByRole('button',{name:'Add question',exact:true}).click();
   await page.getByRole('textbox',{name:'Question',exact:true}).fill('Where are the slides?');await page.getByRole('textbox',{name:/^Answer/}).fill('Under each session.\n\nAsk the team if one is missing.');
   await page.getByRole('button',{name:'Done',exact:true}).click();
   await page.getByRole('button',{name:'Move question 6 up',exact:true}).click();
