@@ -5,7 +5,7 @@
 /* Header and save bar: the save state stays in view while arranging weeks. */
 .header { position: sticky; top: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap;
   margin: -8px -8px 0; padding: 8px 8px 16px; background: linear-gradient(#f6f8f7 85%, #f6f8f700); }
-.header :global(.admin-page-subtitle) { max-width: 60ch; }
+.header :global(.admin-page-subtitle) { max-width: none; }
 .saveBar { display: flex; align-items: center; gap: 10px; }
 .saveState { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .saveState[data-dirty] { color: #8a5a14; font-weight: 600; }

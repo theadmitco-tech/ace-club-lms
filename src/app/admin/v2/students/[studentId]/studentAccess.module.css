@@ -76,3 +76,4 @@
 .batchActions a:hover { background: #f1f6f3; }
 .others { margin-top: 14px; padding-top: 10px; border-top: 1px solid #eef2ef; }
 .others > summary { cursor: pointer; padding: 8px 0; font-size: 14px; font-weight: 600; color: #3d5246; }
+.headerActions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

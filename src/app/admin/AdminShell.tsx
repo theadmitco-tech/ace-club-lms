@@ -58,6 +58,7 @@ function AdminShellContent({ children, showCoursePublishing = false, workflowEna
   ];
   const moreItems = [
     ...(workflowEnabled || paymentsEnabled ? [{ href: '/admin/v2/payments', label: workflowEnabled ? 'Payments' : 'Payment review' }] : []),
+    { href: '/admin/v2/content?librarySources=1', label: 'Library sources' },
     { href: '/admin/v2/access', label: 'Prices & purchase history' },
     { href: '/admin/users', label: 'Account management' },
     { href: '/admin/progress', label: 'Student progress' },

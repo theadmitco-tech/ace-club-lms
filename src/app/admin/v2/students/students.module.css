@@ -1,5 +1,5 @@
 .workspace { color: #293f36; }
-.header { margin: 12px 0 28px; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; margin: 12px 0 28px; }
 .header p { margin-top: 8px; }
 .searchForm { margin: 0 0 28px; }
 .searchForm label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }

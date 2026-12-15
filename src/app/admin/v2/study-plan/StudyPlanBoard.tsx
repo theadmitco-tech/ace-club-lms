@@ -185,7 +185,7 @@ export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable 
     <header className={styles.header}>
       <div>
         <h1 className="admin-page-title">Study Plan</h1>
-        <p className="admin-page-subtitle">Arrange which class runs in each week. Students see the saved plan, with each class opening its session.</p>
+        <p className="admin-page-subtitle">Drag classes into weeks. Students see the plan once you save it.</p>
       </div>
       <div className={styles.saveBar}>
         <span className={styles.saveState} data-dirty={dirty || undefined}>{saving ? 'Saving…' : dirty ? 'Unsaved changes' : saved.revision ? `Saved${saved.updatedAt ? ` · ${new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(saved.updatedAt))}` : ''}` : 'Built-in timetable'}</span>

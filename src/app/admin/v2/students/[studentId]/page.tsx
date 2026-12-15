@@ -35,9 +35,11 @@ export default async function StudentAccessPage({ params }: { params: Promise<{ 
     <Link className={styles.back} href="/admin/v2/students">← Students</Link>
     <header className={styles.header}>
       <div><h1 className="admin-page-title">{student.full_name || 'Student'}</h1>{student.email && <p className={styles.email}>{student.email}</p>}</div>
-      <span className={styles.accountStatus} data-active={student.is_active}>{student.is_active ? 'Active account' : 'Inactive account · access unavailable'}</span>
+      <div className={styles.headerActions}>
+        <span className={styles.accountStatus} data-active={student.is_active}>{student.is_active ? 'Active account' : 'Inactive account · access unavailable'}</span>
+        <ManualEnrollment studentId={studentId} batches={batches.status === 'ready' ? batches.drafts.map(batch => ({ id: batch.id, title: batch.title, productCode: batch.productCode, live: isLive(batch) })) : []} />
+      </div>
     </header>
-    <ManualEnrollment studentId={studentId} batches={batches.status === 'ready' ? batches.drafts.map(batch => ({ id: batch.id, title: batch.title, productCode: batch.productCode, live: isLive(batch) })) : []} />
     <section className={styles.card}><h2>Manual access grants</h2>
       {manual.error ? <p role="alert">Manual access could not be loaded.</p> : manual.data?.length ? <ul>{manual.data.map(grant => <li key={grant.id}><strong>{names[grant.product_code]}</strong> · {grant.revoked_at ? 'Revoked' : Date.parse(grant.expires_at) <= checkedAt ? 'Expired' : 'Active'} · {date(grant.starts_at)} – {date(grant.expires_at)}<p>{grant.reason}</p></li>)}</ul> : <p>No manual access grants.</p>}
     </section>

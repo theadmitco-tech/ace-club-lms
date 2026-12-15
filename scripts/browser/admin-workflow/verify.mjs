@@ -25,7 +25,7 @@ const backend=createServer(async(req,res)=>{try{let body='';for await(const part
 await new Promise(resolve=>backend.listen(0,'127.0.0.1',resolve));
 const root=await createFixtureApp(backend.address().port,true);
 const put=async(file,body)=>{await mkdir(path.dirname(path.join(root,file)),{recursive:true});await writeFile(path.join(root,file),body);};
-const extra=['src/app/admin/v2/students/ManualEnrollment.tsx','src/app/admin/v2/students/EndLiveBatch.tsx','src/app/admin/v2/students/actions.ts','src/app/admin/v2/students/page.tsx','src/app/admin/v2/students/students.module.css','src/app/admin/page.tsx','src/app/admin/v2/students/[studentId]/page.tsx','src/app/admin/v2/students/[studentId]/studentAccess.module.css','src/app/admin/v2/study-plan/page.tsx','src/app/admin/v2/study-plan/StudyPlanBoard.tsx','src/app/admin/v2/study-plan/actions.ts','src/app/admin/v2/study-plan/studyPlan.module.css','src/lib/v2StudyPlan.ts','src/app/admin/v2/help/page.tsx','src/app/admin/v2/help/HelpEditor.tsx','src/app/admin/v2/help/actions.ts','src/app/admin/v2/help/help.module.css','src/lib/v2Help.ts'];
+const extra=['src/app/admin/v2/students/ManualEnrollment.tsx','src/app/admin/v2/students/EndLiveBatch.tsx','src/app/admin/v2/students/actions.ts','src/app/admin/v2/students/page.tsx','src/app/admin/v2/students/students.module.css','src/app/admin/v2/students/enrollment.module.css','src/app/admin/page.tsx','src/app/admin/v2/students/[studentId]/page.tsx','src/app/admin/v2/students/[studentId]/studentAccess.module.css','src/app/admin/v2/study-plan/page.tsx','src/app/admin/v2/study-plan/StudyPlanBoard.tsx','src/app/admin/v2/study-plan/actions.ts','src/app/admin/v2/study-plan/studyPlan.module.css','src/lib/v2StudyPlan.ts','src/app/admin/v2/help/page.tsx','src/app/admin/v2/help/HelpEditor.tsx','src/app/admin/v2/help/actions.ts','src/app/admin/v2/help/help.module.css','src/lib/v2Help.ts'];
 const testedSourceHashes={};for(const file of [...sources,...extra])testedSourceHashes[file]=createHash('sha256').update(await readFile(path.join(repo,file))).digest('hex');
 for(const file of extra){await mkdir(path.dirname(path.join(root,file)),{recursive:true});await copyFile(path.join(repo,file),path.join(root,file));}
 await put('src/app/admin/page.tsx',`import {redirect} from 'next/navigation';export default function Page(){redirect('/admin/v2/content');}`);
@@ -158,6 +158,15 @@ try{
   await page.getByRole('textbox',{name:'Phone'}).fill('');state.help.revision=7;await page.getByRole('button',{name:'Save changes',exact:true}).click();
   await page.getByRole('alert').filter({hasText:'Another save changed the Help page'}).waitFor();
  });
+ await test('Add student opens a focused enrollment dialog',async page=>{
+  await page.goto(origin+'/admin/v2/students');await page.getByRole('heading',{name:'Students',exact:true,level:1}).waitFor();
+  await page.getByRole('button',{name:'Add student',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Add a student',exact:true});await dialog.waitFor();
+  assert.equal(await dialog.getByRole('radio',{name:/^Full Course/}).isChecked(),true);assert.equal(await dialog.getByRole('checkbox').count(),0);
+  await dialog.getByRole('textbox',{name:'Full name'}).fill('Synthetic Learner');await dialog.getByRole('textbox',{name:'Email'}).fill('learner@example.com');
+  await page.screenshot({path:path.join(output,'admin-add-student.png')});
+  await page.setViewportSize({width:390,height:900});await page.screenshot({path:path.join(output,'admin-add-student-mobile.png')});
+  await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+ },1280);
  await test('Help editor reads cleanly on a laptop and a phone',async page=>{
   await page.goto(origin+'/admin/v2/help');await page.getByRole('heading',{name:'Help',exact:true,level:1}).waitFor();
   await page.getByRole('button',{name:/^How do I join a live class\?/}).click();

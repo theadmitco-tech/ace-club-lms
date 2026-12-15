@@ -28,10 +28,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
 
   return <div className={styles.workspace}>
     <header className={styles.header}>
-      <h1 className="admin-page-title">Students</h1>
-      <p className="admin-page-subtitle">Create a student, grant course access, or review their access dates and live batch.</p>
+      <div><h1 className="admin-page-title">Students</h1>
+        <p className="admin-page-subtitle">Find a student to see their course access and live batch.</p></div>
+      <ManualEnrollment batches={batches.status === 'ready' ? batches.drafts.map(batch => ({ id: batch.id, title: batch.title, productCode: batch.productCode, live: batch.events.some(event => event.kind === 'live') })) : []} />
     </header>
-    <ManualEnrollment batches={batches.status === 'ready' ? batches.drafts.map(batch => ({ id: batch.id, title: batch.title, productCode: batch.productCode, live: batch.events.some(event => event.kind === 'live') })) : []} />
     <form className={styles.searchForm} action="/admin/v2/students" role="search" aria-label="Find students">
       <label htmlFor="student-search" className={styles.srOnly}>Search by name or email</label>
       <div className={styles.searchControls}>
