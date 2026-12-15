@@ -137,6 +137,18 @@ try{
   await page.goto(origin+'/admin/v2/study-plan');await page.getByRole('heading',{name:'Study Plan',exact:true}).waitFor();
   await noOverflow(page);await page.screenshot({path:path.join(output,'admin-study-plan-mobile.png'),fullPage:true});
  },390);
+ await test('Help editor skips blank questions and points to an unfinished one',async page=>{
+  await page.goto(origin+'/admin/v2/help');await page.getByRole('heading',{name:'Help',exact:true,level:1}).waitFor();
+  await page.getByRole('button',{name:'Add question',exact:true}).click();
+  assert.equal(await page.getByRole('region',{name:'Unsaved changes'}).count(),0,'A blank question alone should not ask to be saved');
+  assert.equal(await page.getByRole('textbox',{name:'Question',exact:true}).getAttribute('aria-invalid'),null);
+  await page.getByRole('textbox',{name:'Question',exact:true}).fill('Where are the slides?');
+  await page.getByRole('button',{name:'Save changes',exact:true}).click();
+  await page.getByRole('region',{name:'Unsaved changes'}).getByRole('alert').filter({hasText:'finish the highlighted question'}).waitFor();
+  assert.equal(await page.getByRole('textbox',{name:/^Answer/}).getAttribute('aria-invalid'),'true');assert.equal(state.help,undefined);
+  await page.waitForTimeout(800);await page.screenshot({path:path.join(output,'admin-help-unfinished.png')});
+  await page.getByRole('button',{name:'Discard',exact:true}).click();await page.getByRole('region',{name:'Unsaved changes'}).waitFor({state:'hidden'});
+ },1280);
  await test('Help editor changes contact details and adds, reorders and deletes questions',async page=>{
   await page.goto(origin+'/admin/v2/help');await page.getByRole('heading',{name:'Help',exact:true,level:1}).waitFor();
   assert.equal(await page.getByRole('navigation',{name:'Admin navigation',exact:true}).getByRole('button',{name:'Help',exact:true}).getAttribute('aria-current'),'page');
