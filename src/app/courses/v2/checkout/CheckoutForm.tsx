@@ -26,11 +26,14 @@ export default function CheckoutForm({ batches, availability, email, checkouts, 
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<V2ProductCode[]>(initialProducts), [chosen, setChosen] = useState<Record<string, string>>({});
-  const [live, setLive] = useState<string[]>([]), [upgrade, setUpgrade] = useState(upgradeRequested);
+  const [live, setLive] = useState<string[]>([]), [upgradeChoice, setUpgrade] = useState(upgradeRequested);
   const [name, setName] = useState(''), [phone, setPhone] = useState(''), [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false), [scriptReady, setScriptReady] = useState(false), [message, setMessage] = useState('');
   const requestId = useRef<string | null>(null);
   const base = packages.length === 1 && !packages[0].products.includes('full_batch') ? packages[0] : null;
+  // An upgrade needs one paid individual package; without one, ?upgrade=1 falls back to a new purchase
+  // (the upgrade checkbox is hidden then, so it could not be switched off).
+  const upgrade = upgradeChoice && !!base;
   const selectedBatches = selected.map(code => batches.find(b => b.batchId === chosen[code] && b.entitlementProductCode === code) ?? batches.find(b => b.entitlementProductCode === code)).filter((b): b is SalesBatch => !!b);
   const total = prices[[...selected].sort().join(',')];
   const prior = base ? prices[[...base.products].sort().join(',')] : null;
