@@ -12,7 +12,7 @@ function getInitials(name: string) {
   return name.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
 }
 
-/** The account menu exposes one library and the student's live cohort. */
+/** The account menu holds Help and Sign out; purchases and access pages are not offered while sales are paused. */
 export function StudentHeader({ studentName }: { studentName: string; courses?: { href: string; title: string; current: boolean }[] }) {
   const preview = isV2Phase1PreviewEnabled();
   const learning = isV2LearningEnabled();
@@ -52,11 +52,7 @@ export function StudentHeader({ studentName }: { studentName: string; courses?: 
           </summary>
           <div className={styles.menu}>
             <p className={styles.menuName}>{studentName}</p>
-            <nav aria-label="Learning"><Link href="/schedule/v2" prefetch={false}>Learning library</Link><Link href="/schedule/v2?view=live" prefetch={false}>My live batch</Link></nav>
-            <nav aria-label="Account">
-              {preview && <><Link href="/account/access" prefetch={false}>My access</Link><Link href="/courses/v2" prefetch={false}>Explore courses</Link></>}
-              <Link href="/help" prefetch={false}>Help</Link>
-            </nav>
+            <nav aria-label="Account"><Link href="/help" prefetch={false}>Help</Link></nav>
             <div className={styles.signOut}><SignOutButton /></div>
           </div>
         </details>
