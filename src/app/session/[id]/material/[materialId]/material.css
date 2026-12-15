@@ -504,3 +504,20 @@
 .notion-header {
   display: none !important;
 }
+
+.notion-open-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+
+.notion-open-notice .student-button {
+  flex: none;
+  min-height: 40px;
+  padding: 8px 16px;
+  font-size: 0.875rem;
+  text-decoration: none;
+}

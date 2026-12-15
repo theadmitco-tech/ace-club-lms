@@ -85,29 +85,19 @@ function NotionReaderContent({
     };
   }, [embedUrl, fallbackEmbedUrl, pageId, requestKey, mode, endpoint]);
 
-  if (embedUrl) {
-    return (
-      <div className="notion-embed-shell">
-        <iframe
-          className="notion-fallback-embed"
-          src={embedUrl}
-          title={title}
-          loading="eager"
-          referrerPolicy="strict-origin-when-cross-origin"
-          allowFullScreen
-        />
-      </div>
-    );
-  }
+  // Some browsers (Safari, private windows) block the storage Notion needs inside another site, and Notion
+  // then shows "This page couldn't be found"; the same page opened in its own tab loads normally.
+  const embedded = (url: string) => <div>
+    <div className="material-inline-notice notion-open-notice" role="note">
+      <span>If the page below doesn’t load, open it in a new tab.</span>
+      <a className="student-button student-button-secondary" href={url} target="_blank" rel="noreferrer">Open in a new tab<span aria-hidden="true"> ↗</span></a>
+    </div>
+    <div className="notion-embed-shell"><iframe className="notion-fallback-embed" src={url} title={title}
+      loading="eager" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div>
+  </div>;
 
-  if (status === 'source-fallback' && fallbackEmbedUrl) {
-    return <div>
-      <p className="material-inline-notice" role="status">The inline reader is unavailable. The original Notion embed is shown below.</p>
-      <div className="notion-embed-shell"><iframe className="notion-fallback-embed" src={fallbackEmbedUrl} title={title}
-        loading="eager" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div>
-      <a className="student-button student-button-secondary" href={fallbackEmbedUrl} target="_blank" rel="noreferrer">Open the original reading</a>
-    </div>;
-  }
+  if (embedUrl) return embedded(embedUrl);
+  if (status === 'source-fallback' && fallbackEmbedUrl) return embedded(fallbackEmbedUrl);
 
   if (status === 'loading') {
     return <div className="material-status" role="status"><strong>Loading {readingType}</strong><p>Fetching the Notion page…</p></div>;

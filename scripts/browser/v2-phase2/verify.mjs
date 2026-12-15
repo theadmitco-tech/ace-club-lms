@@ -295,7 +295,9 @@ async function runTests() {
     status = 502;
     for (const mode of ['student','admin-preview']) {
       await page.goto(`${origin}/reading-v2-${mode}-fixture`);
-      await text(page, 'The inline reader is unavailable. The original Notion embed is shown below.');
+      await text(page, 'If the page below doesn’t load, open it in a new tab.');
+      const opener = page.getByRole('link', { name: 'Open in a new tab', exact: true }); await visible(opener);
+      assert.equal(await opener.getAttribute('href'), `https://example.notion.site/ebd//${readingId}`); assert.equal(await opener.getAttribute('target'), '_blank');
       const frame = page.locator('iframe'); await visible(frame);
       assert.equal(await frame.getAttribute('src'), `https://example.notion.site/ebd//${readingId}`);
       assert.equal(await frame.getAttribute('title'), 'Exact embedded reading title');
