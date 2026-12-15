@@ -42,7 +42,7 @@ export function StudentHeader({ studentName }: { studentName: string; courses?: 
         <Link className={styles.brand} href="/schedule/v2" aria-label="Ace Club, my learning"><BrandLogo variant="light" className="student-brand-logo" preload /></Link>
         <Suspense fallback={<nav className={styles.nav} aria-label="Student navigation">
           <span role="group" aria-label="Course subjects" data-subjects>{[['quant', 'Quant'], ['verbal', 'Verbal'], ['di', 'DI']].map(([key, label]) => <Link key={key} href={`/schedule/v2?subject=${key}`} prefetch={false}>{label}</Link>)}</span>
-          <Link href="/schedule/v2?view=live" prefetch={false}>Live classes</Link><Link href="/mocks" prefetch={false}>Mocks</Link><Link href="/practice/v2" prefetch={false}>Practice log</Link>
+          <Link href="/schedule/v2?view=live" prefetch={false}>Live classes</Link><Link href="/mocks" prefetch={false}>Mocks</Link>
         </nav>}><StudentCourseNav className={styles.nav} /></Suspense>
         <details className={styles.account}>
           <summary aria-label={`Account menu for ${studentName}`}>

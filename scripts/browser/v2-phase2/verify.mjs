@@ -186,6 +186,9 @@ async function runTests() {
     assert.equal(await session.getByRole('link', { name: 'Reference link' }).getAttribute('href'), 'https://example.test/reading-reference');
     await button(session, 'Watch here').click();
     assert.equal(await session.locator('iframe').getAttribute('src'), 'https://www.youtube-nocookie.com/embed/abcdefghijk');
+    // Only one resource stays open: opening the recording closed the reading.
+    assert.equal(await session.locator('.custom-notion').count(), 0);
+    assert.equal(await session.getByRole('button', { name: 'Close resource', exact: true }).count(), 1);
     assert.equal(await session.getByRole('link', { name: 'Open Practice worksheet title in a new tab' }).getAttribute('href'), 'https://example.test/worksheet.pdf');
     assert.equal(state.calls.some((call) => /^(save|set|log)/.test(call.method)), false);
     assert.equal(state.publications.length, 0);

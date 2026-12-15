@@ -2,7 +2,7 @@
 
 import { courseReadmePosition } from '@/lib/v2CourseReadmes';
 import dynamic from 'next/dynamic';
-import { Component, Fragment, useState, type ReactNode } from 'react';
+import { Component, Fragment, useEffect, useId, useState, type ReactNode } from 'react';
 import { v2ReadingPageId } from '@/lib/v2ReadingPreview';
 import { v2ReadingEmbed } from '@/lib/v2ReadingEmbed';
 import { v2SessionStages, v2CourseResourceHref } from '@/lib/v2SessionPresentation';
@@ -26,11 +26,25 @@ class ContentBoundary extends Component<{ children: ReactNode }, { failed: boole
   }
 }
 
+// Opening a resource closes any other open one on the page. Each Notion reading embeds a full Notion
+// page, and several open at once exhausted Safari's memory and crashed the tab.
+const RESOURCE_OPENED = 'v2-course-resource-opened';
+function useSingleOpen() {
+  const id = useId(), [open, setOpenState] = useState(false);
+  useEffect(() => {
+    const closeOthers = (event: Event) => { if ((event as CustomEvent<string>).detail !== id) setOpenState(false); };
+    window.addEventListener(RESOURCE_OPENED, closeOthers);
+    return () => window.removeEventListener(RESOURCE_OPENED, closeOthers);
+  }, [id]);
+  const setOpen = (next: boolean) => { setOpenState(next); if (next) window.dispatchEvent(new CustomEvent(RESOURCE_OPENED, { detail: id })); };
+  return [open, setOpen] as const;
+}
+
 export function SessionResource({ item, kind, mode, readingEndpoint, sessionKey, batchId, learning }: {
   item: V2SessionContentItem; kind: V2SessionContentKind; mode: 'admin-preview' | 'student'; readingEndpoint?: string;
   sessionKey: string; batchId?: string; learning?: V2ResourceLearning;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useSingleOpen();
   const source = v2CourseResourceHref(item.url, { mode, sessionKey, batchId, itemKey: item.key });
   const pageId = v2ReadingPageId(item.url);
   // Everything on the course reading pages is reading, including their materials.
@@ -40,8 +54,6 @@ export function SessionResource({ item, kind, mode, readingEndpoint, sessionKey,
   const read = !!learning?.progress.some(p => p.itemKey === item.key && p.status === 'read');
   const opened = !!learning?.progress.some(p => p.itemKey === item.key);
   const playable = reading || recording || nativeRecording || (learning && learning.feedbackTracking !== false && kind === 'recordings');
-  // A worksheet opens on its own page beside the practice log, in the same tab.
-  const worksheetPage = learning && mode === 'student' && batchId && kind === 'materials' && !reading ? `/schedule/v2/${batchId}/worksheet/${sessionKey}/${item.key}` : null;
   const markOpened = () => { if (learning && kind === 'preSessionReads') void learning.onProgress(item.key, 'opened'); };
   const icon = kind === 'recordings' ? <path d="m10 8 6 4-6 4z M3 5h18v14H3z" /> : kind === 'materials' && !reading ? <path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7" /> : <path d="M3 5h6a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2.5H3z M21 5h-6a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2.5H21z" />;
   return <div className={styles.resource} data-open={open || undefined} data-read={read || undefined}>
@@ -54,9 +66,8 @@ export function SessionResource({ item, kind, mode, readingEndpoint, sessionKey,
       {source && <div className={styles.actions}>
         {playable ? <button type="button" className={styles.primaryAction} aria-expanded={open} onClick={() => { setOpen(!open); if (!open) markOpened(); }}>
           {open ? 'Close resource' : reading ? 'Read here' : learning && v2RecordingSource(source).kind === 'external' ? 'Recording options' : 'Watch here'}
-        </button> : worksheetPage ? <a className={styles.primaryAction} href={worksheetPage}>Open worksheet</a>
-          : <a className={styles.primaryAction} href={source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`}>{kind === 'materials' ? 'Open worksheet' : 'Open'} <span aria-hidden="true">↗</span></a>}
-        {(playable || worksheetPage) && <a className={styles.newTab} onClick={markOpened} href={source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`} title="Open in a new tab"><span aria-hidden="true">↗</span></a>}
+        </button> : <a className={styles.primaryAction} href={source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`}>{kind === 'materials' ? 'Open worksheet' : 'Open'} <span aria-hidden="true">↗</span></a>}
+        {playable && <a className={styles.newTab} onClick={markOpened} href={source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`} title="Open in a new tab"><span aria-hidden="true">↗</span></a>}
       </div>}
     </div>
     {!source ? <p role="alert">A valid resource source and authorized course context are required.</p> : <>
