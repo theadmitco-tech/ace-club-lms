@@ -106,9 +106,9 @@ try{
   assert.match(await slot(page,3,0).textContent(),/Drop a class here/);
   await page.getByRole('button',{name:/^DI, \d+ of 4 in the plan$/}).click();
   const di2=page.getByRole('button',{name:/^DI 2: Graphical Interpretation\. Not in the plan/});await di2.click();assert.equal(await di2.getAttribute('aria-pressed'),'true');
-  await page.getByRole('button',{name:'Place DI 2 in Week 3 · Fri',exact:true}).click();
+  await page.getByRole('button',{name:'Place DI 2 in Week 3 · class 1',exact:true}).click();
   assert.match(await slot(page,3,0).textContent(),/DI 2.*Graphical Interpretation/);
-  await page.getByRole('button',{name:/^DI 2: Graphical Interpretation\. Week 3 · Fri/}).waitFor();
+  await page.getByRole('button',{name:/^DI 2: Graphical Interpretation\. Week 3 · class 1/}).waitFor();
   // A session without a number can't be placed, and says why.
   await page.getByRole('button',{name:/^Quant, /}).click();await page.getByText('Add a number to its name',{exact:false}).waitFor();
   // A new week, with a mock dragged in and named.

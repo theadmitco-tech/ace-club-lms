@@ -1,8 +1,9 @@
 /**
- * The Study Plan: a weekly timetable that Admin arranges and students read. Week 0 is the time
- * before the course; week n (n ≥ 1) runs Friday to Sunday from the plan's first Friday plus n−1
- * weeks. Each subject class opens the student's session with the same number (QA n, VA n, DI n)
- * in the matching course. Until Admin first saves a plan, the published timetable below is shown.
+ * The Study Plan: a week-by-week plan that Admin arranges and students read, without dates or days.
+ * Week 0 is the time before the course; each other week holds three classes or one whole-week item.
+ * Each subject class opens the student's session with the same number (QA n, VA n, DI n) in the
+ * matching course. Until Admin first saves a plan, the published plan below is shown. The stored
+ * firstFriday is kept for the saved format but is not shown.
  */
 export type V2StudyPlanSection = 'quant' | 'verbal' | 'di';
 export type V2StudyPlanClass =
@@ -17,11 +18,6 @@ export type V2StudyPlan = { firstFriday: string; weeks: V2StudyPlanWeek[] };
 export type V2LibrarySession = { section: V2StudyPlanSection; key: string; title: string };
 export type V2StudyPlanRecord = { revision: number; plan: V2StudyPlan; updatedAt: string | null };
 
-export const V2_STUDY_PLAN_DAYS = [
-  { day: 'Friday', short: 'Fri', time: '8–10 PM' },
-  { day: 'Saturday', short: 'Sat', time: '10 AM–12 PM' },
-  { day: 'Sunday', short: 'Sun', time: '10 AM–12 PM' },
-] as const;
 export const V2_STUDY_PLAN_SECTIONS: { section: V2StudyPlanSection; name: string; prefix: string; label: string }[] = [
   { section: 'quant', name: 'Quant', prefix: 'QA', label: 'QA' },
   { section: 'verbal', name: 'Verbal', prefix: 'VA', label: 'VR' },
@@ -114,31 +110,3 @@ export function v2StudyPlanHref(item: V2StudyPlanClass, courses: V2StudyPlanCour
   const found = v2StudyPlanSession(item, courses);
   return found && item.kind === 'session' ? `/schedule/v2/${encodeURIComponent(found.batchId)}?subject=${item.section}&session=${encodeURIComponent(found.session.key)}` : null;
 }
-
-/** Date helpers in Indian time, where every class runs. */
-export const v2AddDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
-export const v2IndiaDate = (now: number) => new Date(now + 330 * 60000).toISOString().slice(0, 10);
-
-/** The Friday of a week, or null for week 0. */
-export const v2StudyPlanFriday = (plan: V2StudyPlan, week: number) => week < 1 ? null : v2AddDays(plan.firstFriday, (week - 1) * 7);
-
-/** The week whose Monday-to-Sunday span contains the date; week 0 until the first week starts. */
-export function v2StudyPlanCurrentWeek(plan: V2StudyPlan, today: string): number | null {
-  if (today < v2AddDays(plan.firstFriday, -4)) return 0;
-  for (let week = 1; week < plan.weeks.length; week++) {
-    const friday = v2StudyPlanFriday(plan, week)!;
-    if (today >= v2AddDays(friday, -4) && today <= v2AddDays(friday, 2)) return week;
-  }
-  return null;
-}
-
-const format = (date: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', ...options }).format(new Date(`${date}T00:00:00Z`));
-
-/** "1–3 Jan" for the Friday-to-Sunday class days of a week. */
-export function v2StudyPlanDates(friday: string): string {
-  const sunday = v2AddDays(friday, 2), sameMonth = friday.slice(5, 7) === sunday.slice(5, 7);
-  return `${format(friday, { day: 'numeric', ...(sameMonth ? {} : { month: 'short' }) })}–${format(sunday, { day: 'numeric', month: 'short' })}`;
-}
-
-/** "1 January" style date for headings. */
-export const v2StudyPlanLongDate = (date: string) => format(date, { day: 'numeric', month: 'long' });

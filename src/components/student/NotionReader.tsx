@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { ExtendedRecordMap } from 'notion-types';
-import { hasV2ReadingContent, v2ReadingPageId } from '@/lib/v2ReadingPreview';
+import { hasV2ReadingContent, isV2NotionHost, v2NotionPublicLinks, v2ReadingPageId } from '@/lib/v2ReadingPreview';
 import { NotionRenderer } from 'react-notion-x';
 import 'react-notion-x/src/styles.css';
 import 'prismjs/themes/prism-tomorrow.css';
@@ -16,10 +16,7 @@ function getNotionUrl(sourceUrl?: string | null) {
 
   try {
     const url = new URL(candidate);
-    const isNotionHost = url.hostname === 'notion.so'
-      || url.hostname.endsWith('.notion.so')
-      || url.hostname === 'notion.site'
-      || url.hostname.endsWith('.notion.site');
+    const isNotionHost = isV2NotionHost(url.hostname);
 
     return url.protocol === 'https:' && isNotionHost ? url.toString() : null;
   } catch {
@@ -46,12 +43,10 @@ function NotionReaderContent({
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed' | 'source-fallback'>('loading');
   const [requestKey, setRequestKey] = useState(0);
   const notionUrl = getNotionUrl(sourceUrl);
-  const embedUrl = mode === 'student' && !endpoint && notionUrl && new URL(notionUrl).pathname.split('/').includes('ebd')
-    ? notionUrl
-    : null;
-
-  const fallbackEmbedUrl = allowSourceEmbedFallback && notionUrl && v2ReadingPageId(notionUrl) === pageId
-    && new URL(notionUrl).pathname.split('/').includes('ebd') ? notionUrl : null;
+  const links = notionUrl && v2ReadingPageId(notionUrl) === pageId ? v2NotionPublicLinks(notionUrl) : null;
+  // Published embeds are shown as they are; other Notion links fall back to the page's public embed.
+  const embedUrl = mode === 'student' && !endpoint && notionUrl && new URL(notionUrl).pathname.split('/').includes('ebd') ? links?.embed ?? null : null;
+  const fallbackEmbedUrl = allowSourceEmbedFallback ? links?.embed ?? null : null;
 
   useEffect(() => {
     if (embedUrl) return;
@@ -85,29 +80,19 @@ function NotionReaderContent({
     };
   }, [embedUrl, fallbackEmbedUrl, pageId, requestKey, mode, endpoint]);
 
-  if (embedUrl) {
-    return (
-      <div className="notion-embed-shell">
-        <iframe
-          className="notion-fallback-embed"
-          src={embedUrl}
-          title={title}
-          loading="eager"
-          referrerPolicy="strict-origin-when-cross-origin"
-          allowFullScreen
-        />
-      </div>
-    );
-  }
+  // Some browsers (Safari, private windows) block the storage Notion needs inside another site, and Notion
+  // then shows "This page couldn't be found"; the same page opened in its own tab loads normally.
+  const embedded = (url: string) => <div>
+    <div className="material-inline-notice notion-open-notice" role="note">
+      <span>If the page below doesn’t load, open it in a new tab.</span>
+      <a className="student-button student-button-secondary" href={links?.page ?? url} target="_blank" rel="noreferrer">Open in a new tab<span aria-hidden="true"> ↗</span></a>
+    </div>
+    <div className="notion-embed-shell"><iframe className="notion-fallback-embed" src={url} title={title}
+      loading="eager" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div>
+  </div>;
 
-  if (status === 'source-fallback' && fallbackEmbedUrl) {
-    return <div>
-      <p className="material-inline-notice" role="status">The inline reader is unavailable. The original Notion embed is shown below.</p>
-      <div className="notion-embed-shell"><iframe className="notion-fallback-embed" src={fallbackEmbedUrl} title={title}
-        loading="eager" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div>
-      <a className="student-button student-button-secondary" href={fallbackEmbedUrl} target="_blank" rel="noreferrer">Open the original reading</a>
-    </div>;
-  }
+  if (embedUrl) return embedded(embedUrl);
+  if (status === 'source-fallback' && fallbackEmbedUrl) return embedded(fallbackEmbedUrl);
 
   if (status === 'loading') {
     return <div className="material-status" role="status"><strong>Loading {readingType}</strong><p>Fetching the Notion page…</p></div>;

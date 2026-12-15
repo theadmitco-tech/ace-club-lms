@@ -1,9 +1,10 @@
 'use client';
 
 import { courseReadmePosition } from '@/lib/v2CourseReadmes';
+import { V2_CLASS_FEEDBACK_URL } from '@/lib/v2ClassFeedback';
 import dynamic from 'next/dynamic';
 import { Component, Fragment, useEffect, useId, useState, type ReactNode } from 'react';
-import { v2ReadingPageId } from '@/lib/v2ReadingPreview';
+import { v2NotionPublicLinks, v2ReadingPageId } from '@/lib/v2ReadingPreview';
 import { v2ReadingEmbed } from '@/lib/v2ReadingEmbed';
 import { v2SessionStages, v2CourseResourceHref } from '@/lib/v2SessionPresentation';
 import { getYoutubeEmbedUrl } from '@/lib/youtube';
@@ -67,7 +68,7 @@ export function SessionResource({ item, kind, mode, readingEndpoint, sessionKey,
         {playable ? <button type="button" className={styles.primaryAction} aria-expanded={open} onClick={() => { setOpen(!open); if (!open) markOpened(); }}>
           {open ? 'Close resource' : reading ? 'Read here' : learning && v2RecordingSource(source).kind === 'external' ? 'Recording options' : 'Watch here'}
         </button> : <a className={styles.primaryAction} href={source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`}>{kind === 'materials' ? 'Open worksheet' : 'Open'} <span aria-hidden="true">↗</span></a>}
-        {playable && <a className={styles.newTab} onClick={markOpened} href={source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`} title="Open in a new tab"><span aria-hidden="true">↗</span></a>}
+        {playable && <a className={styles.newTab} onClick={markOpened} href={(reading && pageId ? v2NotionPublicLinks(item.url)?.page : null) ?? source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`} title="Open in a new tab"><span aria-hidden="true">↗</span></a>}
       </div>}
     </div>
     {!source ? <p role="alert">A valid resource source and authorized course context are required.</p> : <>
@@ -123,7 +124,8 @@ export function V2CourseSessionView({ session, mode, readingEndpoint, batchId, l
       <p className={styles.eyebrow}>{subjectLabel} · {readme ? mode === 'student' ? readme === 'before' ? 'Start here' : 'When you finish' : 'Course README' : 'Course session'}</p>
       <h3>{session.title || 'Untitled session'}</h3>
       {readme && mode === 'student' && <p className={styles.readmeIntro}>{readme === 'before' ? `A short read to set you up before your first ${subjectLabel} session.` : `Wrap-up reading for once you’ve finished the ${subjectLabel} sessions.`}</p>}
-      {mode === 'admin-preview' && <p className={styles.notice}>Student-view preview · Viewing does not record progress, feedback or attendance.</p>}
+      {!readme && session.section !== 'programme' && <a className={styles.feedbackLink} href={V2_CLASS_FEEDBACK_URL} target="_blank" rel="noreferrer">Give class feedback<span aria-hidden="true"> ↗</span></a>}
+      {mode === 'admin-preview' && <p className={styles.notice}>Student-view preview · Viewing does not record progress or attendance.</p>}
     </header>
     <ol className={styles.stages}>{v2SessionStages(session.key).map(({ kind, title, description }, _index, stages) => {
       const items = session.content[kind].filter(item => !outsideStage.has(item.key));

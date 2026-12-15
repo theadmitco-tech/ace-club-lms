@@ -68,8 +68,8 @@ export function V2RecordingPlayer({ url, title, batchId, sessionKey, recordingKe
       try {
         const result = await playerRequest({ action: 'watch-sample', watchId, requestId: crypto.randomUUID(), positionSeconds: values.position, durationSeconds: values.duration, playing: values.playing });
         if (stopped) return;
-        if (result.due === true) { due = true; setStatus('You’ve watched most of this session. Quick feedback is now due.'); dueCallback.current(); }
-        else setStatus('Your progress saves as you watch. Feedback opens once you’ve watched 80% of it.');
+        if (result.due === true) { due = true; setStatus('You’ve watched most of this session.'); dueCallback.current(); }
+        else setStatus('Your progress saves as you watch.');
       } catch { if (!stopped) setStatus('We couldn’t save your progress just now. The recording still plays; reload the page to keep tracking.'); }
       finally { sending = false; }
     };
@@ -79,7 +79,7 @@ export function V2RecordingPlayer({ url, title, batchId, sessionKey, recordingKe
         if (stopped) return;
         if (typeof started.watchId !== 'string') throw new Error('Playback tracking unavailable.');
         watchId = started.watchId; due = started.due === true;
-        setStatus(due ? 'Feedback is due for this session. You can keep watching.' : 'Your progress saves as you watch. Feedback opens once you’ve watched 80% of it.');
+        setStatus(due ? 'You’ve watched most of this session.' : 'Your progress saves as you watch.');
         if (sourceKind === 'youtube') {
           const api = await youtubeApi(); if (stopped || !host.current) return;
           const target = document.createElement('div'); host.current.replaceChildren(target);
@@ -98,7 +98,7 @@ export function V2RecordingPlayer({ url, title, batchId, sessionKey, recordingKe
     try {
       const result = await playerRequest({ action: 'watch-report', batchId, sessionKey, recordingKey, publicationRevision });
       if (typeof result.due !== 'boolean') throw new Error('Confirmation unavailable');
-      setConfirmed(true); setStatus(result.due ? 'Marked as watched. Quick feedback is now due.' : 'Marked as watched. You’ve already given feedback for this session.'); onFeedbackDue();
+      setConfirmed(true); setStatus('Marked as watched.'); onFeedbackDue();
     } catch { setStatus('That didn’t save. Please try again.'); }
     finally { setBusy(false); }
   }

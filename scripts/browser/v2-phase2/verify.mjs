@@ -248,8 +248,12 @@ async function runTests() {
     await group.getByLabel('HTTPS link').fill(`https://notion.so/${secondReadingId}`);
     await text(group, 'Loading pre-read');
     assert.equal(await group.getByText('Synthetic reading body', { exact: false }).count(), 0);
+    await page.route('https://nebula-darkness-356.notion.site/ebd/**', (route) => route.fulfill({ contentType: 'text/html', body: '<p>Public embed</p>' }));
     await until(() => assert.equal(typeof release, 'function')); release();
-    await text(group, "We couldn't load this pre-read");
+    // A failed inline read of a Notion app link falls back to the page's public embed, never to the earlier page.
+    await text(group, 'If the page below doesn’t load, open it in a new tab.');
+    assert.equal(await group.locator('iframe').getAttribute('src'), `https://nebula-darkness-356.notion.site/ebd//${secondReadingId}`);
+    assert.equal(await group.getByRole('link', { name: 'Open in a new tab', exact: true }).getAttribute('href'), `https://nebula-darkness-356.notion.site/${secondReadingId}`);
     assert.equal(await group.locator('.custom-notion').count(), 0);
     await group.getByLabel('HTTPS link').fill(`https://notion.so/${readingId}`);
     await text(group, 'Synthetic reading body');
@@ -295,7 +299,9 @@ async function runTests() {
     status = 502;
     for (const mode of ['student','admin-preview']) {
       await page.goto(`${origin}/reading-v2-${mode}-fixture`);
-      await text(page, 'The inline reader is unavailable. The original Notion embed is shown below.');
+      await text(page, 'If the page below doesn’t load, open it in a new tab.');
+      const opener = page.getByRole('link', { name: 'Open in a new tab', exact: true }); await visible(opener);
+      assert.equal(await opener.getAttribute('href'), `https://example.notion.site/${readingId}`); assert.equal(await opener.getAttribute('target'), '_blank');
       const frame = page.locator('iframe'); await visible(frame);
       assert.equal(await frame.getAttribute('src'), `https://example.notion.site/ebd//${readingId}`);
       assert.equal(await frame.getAttribute('title'), 'Exact embedded reading title');

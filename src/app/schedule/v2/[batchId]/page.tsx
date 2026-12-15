@@ -13,7 +13,6 @@ import { getMyDisplayName, requestTime } from '@/lib/server/studentProfile';
 import { getMyV2Access } from '@/lib/server/v2Products';
 import { getMyV2LiveSchedule } from '@/lib/server/v2LiveSchedule';
 import { courseDay } from '@/lib/v2CoursePresentation';
-import { tallyFeedbackConfig, feedbackLinkToken, tallyFormUrl } from '@/lib/server/v2TallyFeedback';
 import { getMyV2BatchSchedules } from '@/lib/server/v2StudentSchedules';
 import { V2_TEMPLATE_PRODUCTS } from '@/lib/v2Templates';
 import { V2CourseSessionView } from '@/components/student/V2CourseSessionView';
@@ -22,7 +21,7 @@ import styles from '@/components/student/v2Learning.module.css';
 
 export default async function PublishedCoursePage({params,searchParams}:{params:Promise<{batchId:string}>;searchParams:Promise<{view?:string|string[];subject?:string|string[];session?:string|string[]}>}) {
   if (!isV2StudentScheduleEnabled()) notFound();
-  const identity = await requirePortalRole('student');
+  await requirePortalRole('student');
   const {batchId} = await params;
   const query = await searchParams;
   const one = (value: string | string[] | undefined) => typeof value === 'string' ? value : undefined;
@@ -54,9 +53,6 @@ export default async function PublishedCoursePage({params,searchParams}:{params:
     if (elsewhere) redirect(`${elsewhere.href}?subject=${subject}`);
     if (enrolled && !(ownSections as readonly string[]).includes(subject)) redirect(`/courses/v2?add=${subject}`);
   }
-  // With Tally configured, each owed feedback opens the Tally form through a link signed for this student.
-  const tally = learning ? tallyFeedbackConfig() : null;
-  const feedbackFormUrls = tally && learning ? Object.fromEntries(learning.obligations.map(item => [item.id, tallyFormUrl(tally, feedbackLinkToken(tally, identity.id, item.id), item.sessionTitle)])) : undefined;
   // In the last 30 days of access, say when it ends (the latest end among purchases covering this course).
   const coveringEnds = (access ?? []).filter(item => item.sections.some(section => (ownSections as readonly string[]).includes(section))).map(item => Date.parse(item.expires_at)).filter(Number.isFinite);
   const accessEnds = coveringEnds.length ? Math.max(...coveringEnds) : null;
@@ -71,7 +67,7 @@ export default async function PublishedCoursePage({params,searchParams}:{params:
       {learningEnabled ? <h1 className={styles.visuallyHidden}>My course</h1> : <header className={styles.courseHeader}><h1>{course.title}</h1>
         <p>Readings, recordings and worksheets for each session. Take them in any order. All times IST.</p></header>}
       {daysLeft !== null && daysLeft >= 0 && daysLeft <= 30 && accessEnds !== null && <p className={styles.accessEnding}>Your access ends on <strong>{courseDay(new Date(accessEnds).toISOString())}</strong>, {daysLeft <= 1 ? 'tomorrow or sooner' : `in ${daysLeft} days`}. <Link href="/account/access" prefetch={false}>See your access and options</Link></p>}
-      {learningEnabled ? learning && placements && learning.publicationRevision === course.publicationRevision ? <V2LearningWorkspace key={`${view ?? ''}:${subject ?? ''}:${session ?? ''}`} navigation="header" feedbackFormUrls={feedbackFormUrls} liveSchedule={liveSchedule} initialSubject={subject} initialSession={session} placements={placements} course={filteredCourse} learning={learning} initialView={view === 'live' ? 'live' : 'recordings'} otherSubjects={enrolled ? otherSubjects : []} /> : <section className="student-state student-state-error" role="alert"><h2>Learning status could not be verified</h2><p>Reload the course to check feedback and resource access before continuing.</p><Link className="student-button" href={`/schedule/v2/${batchId}`}>Retry</Link></section> : course.sessions.length ? course.sessions.map((session) => <V2CourseSessionView key={session.key} session={session} mode="student" batchId={batchId} readingEndpoint={`/api/v2/course-reading?batchId=${batchId}`} />)
+      {learningEnabled ? learning && placements && learning.publicationRevision === course.publicationRevision ? <V2LearningWorkspace key={`${view ?? ''}:${subject ?? ''}:${session ?? ''}`} navigation="header" liveSchedule={liveSchedule} initialSubject={subject} initialSession={session} placements={placements} course={filteredCourse} learning={learning} initialView={view === 'live' ? 'live' : 'recordings'} otherSubjects={enrolled ? otherSubjects : []} /> : <section className="student-state student-state-error" role="alert"><h2>Learning status could not be verified</h2><p>Reload the course to check feedback and resource access before continuing.</p><Link className="student-button" href={`/schedule/v2/${batchId}`}>Retry</Link></section> : course.sessions.length ? course.sessions.map((session) => <V2CourseSessionView key={session.key} session={session} mode="student" batchId={batchId} readingEndpoint={`/api/v2/course-reading?batchId=${batchId}`} />)
         : <section className="student-state"><h2>No sessions published yet</h2><p>Course materials appear after the programme team publishes them.</p></section>}
     </div></main></div>;
 }
