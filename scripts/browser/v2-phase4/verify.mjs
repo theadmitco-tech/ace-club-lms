@@ -115,6 +115,22 @@ let browser, server;
 const results = [], blocked = [], browserErrors = [];
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(check, timeout = 15000) { const deadline = Date.now() + timeout; let last; do { try { return await check(); } catch (error) { last = error; } await wait(100); } while(Date.now() < deadline); throw last; }
+// Study Plan: identity, enrolment, learning state and today's date (Week 2) are stubbed; the page and plan are real sources.
+// Linked classes show the course session's own topic; the saved plan (week 3 Friday left free) replaces the built-in one.
+const planTopics = { 'QA 1': 'Fractions + Percentages + Ratios & Mixtures + SI/CI', 'VA 5': 'RC Inferences + CR Paradoxes', 'DI 1': 'Data Sufficiency', 'DI 4': 'Multi-Source Reasoning' };
+const planSessions = JSON.stringify([
+  ...[1, 2, 3, 4, 5, 6].map(n => ({ key: id(600 + n), title: `QA ${n}: ${planTopics[`QA ${n}`] ?? `Quant topic ${n}`}`, section: 'quant', locked: false })),
+  ...[1, 2, 3, 4, 5, 6].map(n => ({ key: id(620 + n), title: `VA ${n}: ${planTopics[`VA ${n}`] ?? `Verbal topic ${n}`}`, section: 'verbal', locked: n === 5 })),
+  ...[1, 2, 3, 4].map(n => ({ key: id(640 + n), title: `DI ${n}: ${planTopics[`DI ${n}`] ?? `DI topic ${n}`}`, section: 'di', locked: false })),
+]);
+for (const [file, body] of [
+  ['src/lib/server/portalAuthorization.ts', `export async function requirePortalRole(_role:string){void _role;return {id:'${id(9)}',role:'student'};}`],
+  ['src/lib/server/studentProfile.ts', `export async function getMyDisplayName(){return 'Asha';}export function requestTime(){return Date.parse('2027-01-08T06:00:00Z');}`],
+  ['src/lib/server/v2StudentSchedules.ts', `export async function getMyV2BatchSchedules(){return {status:'ready' as const,schedules:[{batchId:'${batchId}'}]};}`],
+  ['src/lib/server/v2Learning.ts', `export async function getMyV2LearningState(batchId:string){return {batchId,sessions:${planSessions}};}`],
+  ['src/lib/server/v2StudyPlan.ts', `import {V2_DEFAULT_STUDY_PLAN} from '@/lib/v2StudyPlan';export async function readV2StudyPlan(){const plan=structuredClone(V2_DEFAULT_STUDY_PLAN);const week=plan.weeks[3];if(week.layout==='days')week.days[0]=null;return {revision:3,plan,updatedAt:null};}`],
+]) { if (copied.has(file)) throw Error('The Study Plan fixture needs its own stub for ' + file); copied.add(file); await put(file, body); }
+await copySource('src/app/study-plan/page.tsx');
 async function test(name, run, mobile = false) {
   state = initial();
   const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
@@ -166,13 +182,13 @@ async function rating(page) {
 async function runTests() {
   await test('Student navigation leads with study destinations and keeps account pages in the menu',async page=>{
     await page.goto(origin+'/header');const nav=page.getByRole('navigation',{name:'Student navigation'});
-    assert.deepEqual(await nav.getByRole('link').allTextContents(),['Quant','Verbal','DI','Live classes','Mocks']);
+    assert.deepEqual(await nav.getByRole('link').allTextContents(),['Quant','Verbal','DI','Study Plan','Live classes','Mocks']);
     for(const [label,href] of [['Quant','/schedule/v2?subject=quant'],['Verbal','/schedule/v2?subject=verbal'],['DI','/schedule/v2?subject=di'],['Live classes','/schedule/v2?view=live'],['Mocks','/mocks']])assert.equal(await nav.getByRole('link',{name:label,exact:true}).getAttribute('href'),href);
     assert.equal(await nav.getByRole('link',{name:'My learning'}).count(),0);
     await page.locator('summary[aria-label^="Account menu"]').focus();await page.keyboard.press('Enter');
     const account=page.getByRole('navigation',{name:'Account'});
-    assert.equal(await page.getByRole('navigation',{name:'More pages'}).count(),0);assert.deepEqual(await account.getByRole('link').allTextContents(),['My access','Explore courses','Help']);
-    for(const [area,label] of [[account,'My access'],[account,'Explore courses']]){const link=area.getByRole('link',{name:label,exact:true});await link.waitFor();assert.equal(await link.evaluate(el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return el.contains(hit);}),true);}
+    assert.equal(await page.getByRole('navigation',{name:'More pages'}).count(),0);assert.deepEqual(await account.getByRole('link').allTextContents(),['Help']);assert.equal(await page.getByRole('navigation',{name:'Learning'}).count(),0);await page.getByRole('button',{name:'Sign out'}).waitFor();
+    for(const [area,label] of [[account,'Help']]){const link=area.getByRole('link',{name:label,exact:true});await link.waitFor();assert.equal(await link.evaluate(el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return el.contains(hit);}),true);}
     await noOverflow(page);await page.screenshot({path:path.join(output,'student-navigation-mobile.png'),fullPage:true});
   },true);
   await test('Library separates recordings from registered live classes without granting access',async page=>{
@@ -406,6 +422,31 @@ async function runTests() {
   await test('To review list fits a phone', async page => {
     await page.goto(origin + '/review'); await page.getByRole('button', { name: 'Mark question 3 of VA 4 Worksheet done', exact: true }).waitFor();
     await noOverflow(page); await page.screenshot({ path: path.join(output, 'student-review-list-mobile.png'), fullPage: true });
+  }, true);
+  await test('Study Plan lists the timetable and opens each class in its own session', async page => {
+    await page.goto(origin + '/study-plan'); await page.getByRole('heading', { name: 'Study Plan', exact: true }).waitFor();
+    assert.equal(await page.getByRole('navigation', { name: 'Student navigation' }).getByRole('link', { name: 'Study Plan', exact: true }).getAttribute('aria-current'), 'page');
+    assert.deepEqual(await page.locator('li h2').allTextContents(), [0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => `Week ${n}`));
+    const open = async (text, key, subject) => assert.equal(await page.getByRole('link').filter({ hasText: text }).getAttribute('href'), `/schedule/v2/${batchId}?subject=${subject}&session=${key}`);
+    await open('Fractions + Percentages + Ratios & Mixtures + SI/CI', id(601), 'quant');
+    await open('RC Inferences + CR Paradoxes', id(625), 'verbal'); // a feedback-locked session still opens its course page
+    await open('Multi-Source Reasoning', id(644), 'di');
+    assert.equal(await page.getByRole('link').filter({ hasText: 'Two-Part Analysis' }).count(), 0);
+    assert.equal(await page.locator('li').filter({ has: page.getByRole('heading', { name: 'Week 3', exact: true }) }).getByText('No class', { exact: true }).count(), 1);
+    assert.equal(await page.getByText('Graphical Interpretation').count(), 0); // removed in the saved plan
+    await page.getByRole('link').filter({ hasText: 'Quant topic 2' }).waitFor(); // the session's own topic
+    await page.getByText('Session coming soon', { exact: true }).waitFor();
+    assert.deepEqual(await page.getByRole('link').filter({ hasText: /(Diagnostic|Mid-Course|End-of-Course) Mock/ }).evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/mocks', '/mocks', '/mocks']);
+    assert.equal(await page.locator('li[aria-current="date"] h2').textContent(), 'Week 2');
+    await page.getByRole('link').filter({ hasText: 'Data Sufficiency' }).click(); await page.waitForURL(`**/schedule/v2/${batchId}?subject=di&session=${id(641)}`);
+  });
+  await test('Study Plan reads cleanly on a laptop', async page => {
+    await page.setViewportSize({ width: 1280, height: 900 }); await page.goto(origin + '/study-plan'); await page.getByRole('heading', { name: 'Study Plan', exact: true }).waitFor();
+    await noOverflow(page); await page.screenshot({ path: path.join(output, 'student-study-plan.png'), fullPage: true });
+  });
+  await test('Study Plan stacks each week on a phone', async page => {
+    await page.goto(origin + '/study-plan'); await page.getByRole('heading', { name: 'Study Plan', exact: true }).waitFor();
+    await noOverflow(page); await page.screenshot({ path: path.join(output, 'student-study-plan-mobile.png'), fullPage: true });
   }, true);
 }
 try {

@@ -9,7 +9,7 @@
 .questions summary::after { content: '+'; flex: none; font-size: 20px; font-weight: 400; color: #2f6b52; }
 .questions details[open] summary::after { content: '–'; }
 .questions summary:focus-visible { outline: 3px solid #2f6b52; outline-offset: 2px; border-radius: 14px; }
-.questions p { margin: 0; padding: 0 20px 18px; font-size: 14.5px; line-height: 1.65; color: #3d5246; }
+.questions p { margin: 0; padding: 0 20px 18px; white-space: pre-line; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.65; color: #3d5246; }
 .questions a, .contact a { font-weight: 600; color: #245d47; }
 .contact { padding: 24px; border: 1px solid #cfe2d6; border-radius: 16px; background: linear-gradient(180deg, #f1f8f3, #fff); }
 .contact h2 { margin: 0 0 6px; font-size: 19px; color: #1f3a2d; }

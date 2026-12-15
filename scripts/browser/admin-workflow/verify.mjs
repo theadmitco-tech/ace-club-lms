@@ -9,6 +9,7 @@ import {createHash} from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {createFixtureApp,repo,sources} from '../v2-phase2/fixture-app.mjs';
 import {initialState,respond,id} from '../v2-phase2/fixtures.mjs';
+import {V2_DEFAULT_STUDY_PLAN} from '../../../src/lib/v2StudyPlan.ts';
 const output=path.resolve(process.env.ADMIN_WORKFLOW_OUTPUT||path.join(tmpdir(),'ace-admin-workflow-browser'));
 await mkdir(output,{recursive:true});let state=initialState();
 function studentDirectory(q='',page=1) {
@@ -18,11 +19,13 @@ function studentDirectory(q='',page=1) {
  const data=Array.from({length:26},(_,index)=>({id:id(601+index),full_name:'Synthetic Student '+String(index+1).padStart(2,'0'),email:'student'+(index+1)+'@example.test',is_active:index%3!==1,access:access(index),batches:index%3})).filter(row=>!query||row.full_name.toLowerCase().includes(query)||row.email.includes(query));
  return {rows:data.slice((page-1)*25,page*25),hasNext:data.length>page*25,error:false};
 }
-const backend=createServer(async(req,res)=>{try{let body='';for await(const part of req)body+=part;const method=req.url.slice(1),args=JSON.parse(body);const result=method==='fixtureContentWorkspace'?{items:[],courses:state.drafts.filter(d=>!d.events.some(e=>e.kind==='live')).map(d=>({batchId:d.id,title:d.title,productCode:d.productCode,publicationRevision:1,sessions:d.sessions,anchors:d.sessions}))}:method==='fixtureStudentDirectory'?studentDirectory(...args):await respond(state,method,args);res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result));}catch{res.writeHead(500).end('Synthetic interruption');}});
+const studyPlanTopics={quant:['Fractions + Percentages + Ratios & Mixtures + SI/CI','Pipes & Cisterns + Work & Time + Speed, Time, Distance','Probability + Permutation & Combination','Polynomials + Functions + Equations + Inequalities','Number Properties + Multiples & Factors + Powers & Roots + Exponents','Averages + Descriptive Stats + Set Theory + Progressions'],verbal:['RC Intro to Tone + CR Inferences','RC Mind-Mapping + CR Finding the Assumptions','RC Primary Purpose + CR Strengthen/Weaken the Conclusion','RC Point of View + CR Evaluate the Conclusion','RC Inferences + CR Paradoxes','RC Function & Role + CR Boldface'],di:['Data Sufficiency','Graphical Interpretation','Table Analysis','Multi-Source Reasoning']};
+const studyPlanSessions=[...Object.entries(studyPlanTopics).flatMap(([section,topics],s)=>topics.map((topic,n)=>({section,key:id(700+s*10+n),title:`${{quant:'QA',verbal:'VA',di:'DI'}[section]} ${n+1}: ${topic}`}))),{section:'quant',key:id(790),title:'Geometry extras'}];
+const backend=createServer(async(req,res)=>{try{let body='';for await(const part of req)body+=part;const method=req.url.slice(1),args=JSON.parse(body);const result=method==='fixtureHelpRead'?(state.help??null):method==='fixtureHelpSave'?((state.help?.revision??0)!==args[1]?null:(state.help={revision:(state.help?.revision??0)+1,content:args[0],updatedAt:'2026-12-15T07:00:00Z'})):method==='fixtureStudyPlanRead'?(state.studyPlan??null):method==='fixtureStudyPlanSave'?((state.studyPlan?.revision??0)!==args[1]?null:(state.studyPlan={revision:(state.studyPlan?.revision??0)+1,plan:args[0],updatedAt:'2026-12-15T06:30:00Z'})):method==='fixtureStudyPlanSessions'?studyPlanSessions:method==='fixtureContentWorkspace'?{items:[],courses:state.drafts.filter(d=>!d.events.some(e=>e.kind==='live')).map(d=>({batchId:d.id,title:d.title,productCode:d.productCode,publicationRevision:1,sessions:d.sessions,anchors:d.sessions}))}:method==='fixtureStudentDirectory'?studentDirectory(...args):await respond(state,method,args);res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result));}catch{res.writeHead(500).end('Synthetic interruption');}});
 await new Promise(resolve=>backend.listen(0,'127.0.0.1',resolve));
 const root=await createFixtureApp(backend.address().port,true);
 const put=async(file,body)=>{await mkdir(path.dirname(path.join(root,file)),{recursive:true});await writeFile(path.join(root,file),body);};
-const extra=['src/app/admin/v2/students/ManualEnrollment.tsx','src/app/admin/v2/students/EndLiveBatch.tsx','src/app/admin/v2/students/actions.ts','src/app/admin/v2/students/page.tsx','src/app/admin/v2/students/students.module.css','src/app/admin/page.tsx','src/app/admin/v2/students/[studentId]/page.tsx','src/app/admin/v2/students/[studentId]/studentAccess.module.css'];
+const extra=['src/app/admin/v2/students/ManualEnrollment.tsx','src/app/admin/v2/students/EndLiveBatch.tsx','src/app/admin/v2/students/actions.ts','src/app/admin/v2/students/page.tsx','src/app/admin/v2/students/students.module.css','src/app/admin/page.tsx','src/app/admin/v2/students/[studentId]/page.tsx','src/app/admin/v2/students/[studentId]/studentAccess.module.css','src/app/admin/v2/study-plan/page.tsx','src/app/admin/v2/study-plan/StudyPlanBoard.tsx','src/app/admin/v2/study-plan/actions.ts','src/app/admin/v2/study-plan/studyPlan.module.css','src/lib/v2StudyPlan.ts','src/app/admin/v2/help/page.tsx','src/app/admin/v2/help/HelpEditor.tsx','src/app/admin/v2/help/actions.ts','src/app/admin/v2/help/help.module.css','src/lib/v2Help.ts'];
 const testedSourceHashes={};for(const file of [...sources,...extra])testedSourceHashes[file]=createHash('sha256').update(await readFile(path.join(repo,file))).digest('hex');
 for(const file of extra){await mkdir(path.dirname(path.join(root,file)),{recursive:true});await copyFile(path.join(repo,file),path.join(root,file));}
 await put('src/app/admin/page.tsx',`import {redirect} from 'next/navigation';export default function Page(){redirect('/admin/v2/content');}`);
@@ -44,6 +47,15 @@ export async function createClient():Promise<Client>{
   return {from,async rpc(){return {data:null,error:null};}} as Client;
 }`);
 await put('src/lib/server/adminStudentDirectory.ts',`import {call} from '@/lib/server/fixture';export type DirectoryAccess={products:string[];status:'active'|'expired'|'revoked'|'none';expiresAt:string|null};export async function readStudentDirectory(q:string,page:number):Promise<{rows:{id:string;full_name:string|null;email:string|null;is_active:boolean;access:DirectoryAccess|null;batches:number|null}[];hasNext:boolean;error:boolean}>{return call('fixtureStudentDirectory',q,page);}`);
+await put('src/lib/server/v2StudyPlan.ts',`import {call} from '@/lib/server/fixture';import {V2_DEFAULT_STUDY_PLAN,parseV2StudyPlan,type V2LibrarySession,type V2StudyPlanRecord} from '@/lib/v2StudyPlan';
+export type V2StudyPlanSaveResult={status:'saved';record:V2StudyPlanRecord}|{status:'conflict'|'error';message:string};
+export async function readV2StudyPlan():Promise<V2StudyPlanRecord|null>{return (await call('fixtureStudyPlanRead') as V2StudyPlanRecord|null)??{revision:0,plan:V2_DEFAULT_STUDY_PLAN,updatedAt:null};}
+export async function saveV2StudyPlan(plan:unknown,expected:unknown):Promise<V2StudyPlanSaveResult>{if(!parseV2StudyPlan(plan))return {status:'error',message:'The Study Plan is incomplete.'};const record=await call('fixtureStudyPlanSave',plan,expected) as V2StudyPlanRecord|null;return record?{status:'saved',record}:{status:'conflict',message:'Another save changed the Study Plan after this page opened. Reload to see it, then make your changes again.'};}
+export async function readV2LibrarySessions():Promise<V2LibrarySession[]|null>{return await call('fixtureStudyPlanSessions') as V2LibrarySession[];}`);
+await put('src/lib/server/v2Help.ts',`import {call} from '@/lib/server/fixture';import {V2_DEFAULT_HELP_QUESTIONS,parseV2HelpContent,type V2HelpRecord} from '@/lib/v2Help';
+export type V2HelpSaveResult={status:'saved';record:V2HelpRecord}|{status:'conflict'|'error';message:string};
+export async function readV2HelpContent():Promise<V2HelpRecord|null>{return (await call('fixtureHelpRead') as V2HelpRecord|null)??{revision:0,content:{questions:V2_DEFAULT_HELP_QUESTIONS,email:'',phone:''},updatedAt:null};}
+export async function saveV2HelpContent(content:unknown,expected:unknown):Promise<V2HelpSaveResult>{if(!parseV2HelpContent(content))return {status:'error',message:'Some Help content is incomplete.'};const record=await call('fixtureHelpSave',content,expected) as V2HelpRecord|null;return record?{status:'saved',record}:{status:'conflict',message:'Another save changed the Help page after this page opened. Reload to see it, then make your changes again.'};}`);
 await put('src/lib/server/v2CourseWorkspace.ts',`export function historyPage(value:unknown){return typeof value==='string'&&/^[1-9]\\d{0,4}$/.test(value)?Number(value):1;}`);
 await put('src/lib/server/adminStudentAccess.ts',`export async function readAdminStudentAccess(studentId:string){const expired=studentId.endsWith('602'),failed=studentId.endsWith('603'),empty=studentId.endsWith('604'),batchFailed=studentId.endsWith('605');return {
 profile:{error:null,data:{full_name:'Synthetic Student',email:'student@example.test',is_active:true}},purchases:{error:failed?'Unavailable':null,data:[{id:'purchase',confirmed_at:'2026-01-01T00:00:00Z',expires_at:expired?'2026-02-01T00:00:00Z':'2027-01-01T00:00:00Z',revoked_at:null,v2_product_grants:[{product_code:'full_batch'}]}]},
@@ -76,6 +88,82 @@ const button=(page,name)=>page.getByRole('button',{name:name==='Open batch'?/^Op
 try{
  const build=spawn(process.execPath,[next,'build','--webpack'],{cwd:root,env,stdio:['ignore','pipe','pipe']});build.stdout.pipe(log,{end:false});build.stderr.pipe(log,{end:false});assert.equal(await new Promise(resolve=>build.on('exit',resolve)),0,'Fixture build failed');
  server=spawn(process.execPath,[next,'start','--hostname','127.0.0.1','--port',String(port)],{cwd:root,env,stdio:['ignore','pipe','pipe']});server.stdout.pipe(log,{end:false});server.stderr.pipe(log,{end:false});await until(async()=>assert.equal((await fetch(origin+'/admin')).status,200));browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE||'/usr/bin/chromium'});
+ const dragTo=async(page,source,target)=>{await target.scrollIntoViewIfNeeded();await source.scrollIntoViewIfNeeded();const from=await source.boundingBox(),to=await target.boundingBox();await page.mouse.move(from.x+from.width/2,from.y+Math.min(from.height/2,20));await page.mouse.down();await page.mouse.move(from.x+from.width/2+12,from.y+20,{steps:4});await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12});await page.mouse.up();};
+ const slot=(page,week,day)=>page.locator(`[data-slot="slot:${week}:${day}"]`);
+ const noOverflow=async page=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'The page scrolls sideways');
+ await test('Study Plan arranges classes by drag and drop, saves, and keeps the result',async page=>{
+  await page.goto(origin+'/admin/v2/study-plan');await page.getByRole('heading',{name:'Study Plan',exact:true}).waitFor();
+  assert.equal(await page.getByRole('navigation',{name:'Admin navigation',exact:true}).getByRole('button',{name:'Study Plan',exact:true}).getAttribute('aria-current'),'page');
+  await page.getByText('Students currently see the built-in eight-week timetable',{exact:false}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Save plan',exact:true}).isDisabled(),true);
+  // Dragging QA 2 onto QA 1's Sunday swaps the two classes.
+  await dragTo(page,slot(page,2,2).getByText('Pipes & Cisterns',{exact:false}),slot(page,1,2));
+  await until(async()=>assert.match(await slot(page,1,2).textContent(),/QA 2.*Pipes & Cisterns/));
+  assert.match(await slot(page,2,2).textContent(),/QA 1.*Fractions/);
+  await page.getByText('Unsaved changes',{exact:true}).waitFor();
+  // Take DI 2 off, then put it back with the keyboard-friendly Place here.
+  await slot(page,3,0).getByRole('button',{name:'Take DI 2 off the plan'}).click();
+  assert.match(await slot(page,3,0).textContent(),/Drop a class here/);
+  await page.getByRole('button',{name:/^DI, \d+ of 4 in the plan$/}).click();
+  const di2=page.getByRole('button',{name:/^DI 2: Graphical Interpretation\. Not in the plan/});await di2.click();assert.equal(await di2.getAttribute('aria-pressed'),'true');
+  await page.getByRole('button',{name:'Place DI 2 in Week 3 · Fri',exact:true}).click();
+  assert.match(await slot(page,3,0).textContent(),/DI 2.*Graphical Interpretation/);
+  await page.getByRole('button',{name:/^DI 2: Graphical Interpretation\. Week 3 · Fri/}).waitFor();
+  // A session without a number can't be placed, and says why.
+  await page.getByRole('button',{name:/^Quant, /}).click();await page.getByText('Add a number to its name',{exact:false}).waitFor();
+  // A new week, with a mock dragged in and named.
+  await page.getByRole('button',{name:'+ Add week 9',exact:true}).click();
+  await dragTo(page,page.getByRole('button',{name:/^Mock: New mock/}),slot(page,9,0));
+  const name=page.getByRole('textbox',{name:'Mock name'});await name.waitFor();await name.fill('Practice Mock');await name.press('Enter');
+  assert.match(await slot(page,9,0).textContent(),/Practice Mock/);
+  await page.getByRole('button',{name:'Save plan',exact:true}).click();await page.getByText(/^Saved ·/).waitFor();
+  assert.equal(state.studyPlan.revision,1);assert.equal(state.studyPlan.plan.weeks.length,10);
+  assert.deepEqual(state.studyPlan.plan.weeks[1].days[2],{kind:'session',section:'quant',number:2,title:'Pipes & Cisterns + Work & Time + Speed, Time, Distance'});
+  await page.reload();await page.getByRole('heading',{name:'Study Plan',exact:true}).waitFor();
+  assert.match(await slot(page,9,0).textContent(),/Practice Mock/);assert.equal(await page.getByText('Students currently see the built-in',{exact:false}).count(),0);
+ });
+ await test('Study Plan reports a save made in another tab',async page=>{
+  await page.goto(origin+'/admin/v2/study-plan');await page.getByRole('heading',{name:'Study Plan',exact:true}).waitFor();
+  state.studyPlan={revision:4,plan:structuredClone(V2_DEFAULT_STUDY_PLAN),updatedAt:'2026-12-15T06:30:00Z'};
+  await slot(page,1,0).getByRole('button',{name:'Take Programme off the plan'}).click();
+  await page.getByRole('button',{name:'Save plan',exact:true}).click();
+  await page.getByRole('alert').filter({hasText:'Another save changed the Study Plan'}).waitFor();assert.equal(state.studyPlan.revision,4);
+ });
+ await test('Study Plan board reads cleanly on a laptop',async page=>{
+  await page.goto(origin+'/admin/v2/study-plan');await page.getByRole('heading',{name:'Study Plan',exact:true}).waitFor();
+  await noOverflow(page);await page.screenshot({path:path.join(output,'admin-study-plan.png'),fullPage:true});
+ },1280);
+ await test('Study Plan board stacks on a phone',async page=>{
+  await page.goto(origin+'/admin/v2/study-plan');await page.getByRole('heading',{name:'Study Plan',exact:true}).waitFor();
+  await noOverflow(page);await page.screenshot({path:path.join(output,'admin-study-plan-mobile.png'),fullPage:true});
+ },390);
+ await test('Help editor changes contact details and adds, reorders and deletes questions',async page=>{
+  await page.goto(origin+'/admin/v2/help');await page.getByRole('heading',{name:'Help',exact:true,level:1}).waitFor();
+  assert.equal(await page.getByRole('navigation',{name:'Admin navigation',exact:true}).getByRole('button',{name:'Help',exact:true}).getAttribute('aria-current'),'page');
+  const questions=page.getByRole('region',{name:/^Common questions/});const titles=()=>questions.locator('li strong').allTextContents();
+  assert.equal((await titles()).length,5);
+  await page.getByRole('textbox',{name:'Email'}).fill('team@example');await page.getByText('Enter a full email address',{exact:false}).waitFor();
+  await page.getByRole('button',{name:'Save changes',exact:true}).click();await page.getByRole('alert').filter({hasText:'Some fields need attention'}).waitFor();assert.equal(state.help,undefined);
+  await page.getByRole('textbox',{name:'Email'}).fill('team@example.com');await page.getByRole('textbox',{name:'Phone'}).fill('+91 98765 43210');
+  await page.getByRole('button',{name:'+ Add question',exact:true}).click();
+  await page.getByRole('textbox',{name:'Question',exact:true}).fill('Where are the slides?');await page.getByRole('textbox',{name:/^Answer/}).fill('Under each session.\n\nAsk the team if one is missing.');
+  await page.getByRole('button',{name:'Done',exact:true}).click();
+  await page.getByRole('button',{name:'Move question 6 up',exact:true}).click();
+  await page.getByRole('button',{name:'Delete question 1',exact:true}).click();
+  assert.deepEqual((await titles()).slice(3),['Where are the slides?','Where do I find the weekly schedule?']);
+  await page.getByRole('button',{name:'Save changes',exact:true}).click();await page.getByText(/^Saved ·/).waitFor();
+  assert.equal(state.help.revision,1);assert.equal(state.help.content.email,'team@example.com');assert.equal(state.help.content.phone,'+91 98765 43210');
+  assert.equal(state.help.content.questions.length,5);assert.deepEqual(state.help.content.questions[3],{question:'Where are the slides?',answer:'Under each session.\n\nAsk the team if one is missing.'});
+  await page.reload();await page.getByRole('heading',{name:'Help',exact:true,level:1}).waitFor();assert.equal(await page.getByRole('textbox',{name:'Phone'}).inputValue(),'+91 98765 43210');
+  await page.getByRole('textbox',{name:'Phone'}).fill('');state.help.revision=7;await page.getByRole('button',{name:'Save changes',exact:true}).click();
+  await page.getByRole('alert').filter({hasText:'Another save changed the Help page'}).waitFor();
+ });
+ await test('Help editor reads cleanly on a laptop and a phone',async page=>{
+  await page.goto(origin+'/admin/v2/help');await page.getByRole('heading',{name:'Help',exact:true,level:1}).waitFor();
+  await page.getByRole('button',{name:/^How do I join a live class\?/}).click();
+  await noOverflow(page);await page.screenshot({path:path.join(output,'admin-help.png'),fullPage:true});
+  await page.setViewportSize({width:390,height:900});await noOverflow(page);await page.screenshot({path:path.join(output,'admin-help-mobile.png'),fullPage:true});
+ },1280);
  await test('Batch archive cancellation and restoration preserve the active list',async page=>{
   await page.goto(origin+'/admin/v2/batches');
   await page.getByRole('button',{name:'Archive batch: Synthetic batch',exact:true}).click();
@@ -184,7 +272,7 @@ try{
   assert.equal(await page.getByLabel('Date',{exact:true}).first().inputValue(),'2026-12-10');assert.match(await timeText(page,'Start time (IST)'),/8:30 pm/);
   assert.equal(await page.getByLabel('Class name',{exact:true}).evaluate(el=>el===document.activeElement),true);assert.equal(state.calls.filter(call=>/saveV2/.test(call.method)).length,0);
  });
- await test('Four primary destinations open directly in course content',async page=>{await page.goto(origin+'/admin');await page.getByRole('heading',{name:'Course content'}).waitFor();assert.equal(new URL(page.url()).pathname,'/admin/v2/content');const nav=page.getByRole('navigation',{name:'Admin navigation',exact:true});assert.equal(await nav.getByRole('button').count(),4);for(const label of ['Course content','Batches','Students','Payments'])await nav.getByRole('button',{name:label,exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Account management',exact:true}).isVisible(),false);await page.getByText('More tools',{exact:true}).click();await button(page,'Account management').waitFor();assert.equal(await nav.getByRole('button',{name:'Students',exact:true}).evaluate(el=>{const box=el.getBoundingClientRect();return box.bottom<=el.parentElement.getBoundingClientRect().bottom;}),true);await page.getByText('More tools',{exact:true}).click();});
+ await test('Four primary destinations open directly in course content',async page=>{await page.goto(origin+'/admin');await page.getByRole('heading',{name:'Course content'}).waitFor();assert.equal(new URL(page.url()).pathname,'/admin/v2/content');const nav=page.getByRole('navigation',{name:'Admin navigation',exact:true});assert.equal(await nav.getByRole('button').count(),5);for(const label of ['Course content','Batches','Students','Study Plan','Help'])await nav.getByRole('button',{name:label,exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Account management',exact:true}).isVisible(),false);await page.getByText('More tools',{exact:true}).click();await button(page,'Account management').waitFor();await button(page,'Payments').waitFor();assert.equal(await nav.getByRole('button',{name:'Students',exact:true}).evaluate(el=>{const box=el.getBoundingClientRect();return box.bottom<=el.parentElement.getBoundingClientRect().bottom;}),true);await page.getByText('More tools',{exact:true}).click();});
  await test('Live batches include combined subjects while content libraries stay separate',async page=>{
   const original=structuredClone(state.templates[0]);state.templates.push({...original,id:id(999),productCode:'full_course',document:{...original.document,title:'Retained combined template'}});state.drafts.push({...structuredClone(state.drafts[0]),id:id(998),productCode:'full_course',title:'Retained combined batch'});
   await page.goto(origin+'/admin/v2/templates');for(const subject of ['Quant','Verbal','DI'])await button(page,subject).waitFor();assert.equal(await button(page,'Full Course').count(),0);assert.equal(await page.getByText(/Retained combined template/).count(),0);
