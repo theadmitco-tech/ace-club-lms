@@ -68,26 +68,21 @@ export default function HelpEditor({ initial }: { initial: V2HelpRecord }) {
 
   const savedAt = saved.updatedAt ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(saved.updatedAt)) : '';
 
-  return <div className={styles.workspace}>
+  const status = saving ? 'Saving…' : saved.revision ? `Saved${savedAt ? ` · ${savedAt}` : ''}` : 'Built-in content · students see these until your first save';
+  const icon = (path: string) => <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
+
+  return <div className={styles.workspace} data-dirty={dirty || undefined}>
     <header className={styles.header}>
-      <div>
-        <h1 className="admin-page-title">Help</h1>
-        <p className="admin-page-subtitle">The questions and contact details students see on their Help page.</p>
-      </div>
-      <div className={styles.saveBar}>
-        <span className={styles.saveState} data-dirty={dirty || undefined}>{saving ? 'Saving…' : dirty ? 'Unsaved changes' : saved.revision ? `Saved${savedAt ? ` · ${savedAt}` : ''}` : 'Built-in content'}</span>
-        <button type="button" className={styles.secondary} onClick={discard} disabled={!dirty || saving}>Discard</button>
-        <button type="button" className={styles.primary} onClick={save} disabled={!dirty || saving}>{saving ? 'Saving…' : 'Save changes'}</button>
-      </div>
+      <h1 className="admin-page-title">Help</h1>
+      <p className={styles.subtitle}>What students see on their Help page: common questions and how to reach the team.</p>
+      <p className={styles.status} data-saved={!!saved.revision || undefined}>{status}</p>
     </header>
-    {!saved.revision && <p className={styles.notice}>Students currently see the built-in questions below. Your first save replaces them.</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     <p className={styles.srOnly} role="status" aria-live="polite">{message}</p>
 
     <section className={styles.card} aria-labelledby="help-contact-heading">
       <div className={styles.cardHead}>
-        <h2 id="help-contact-heading">Contact details</h2>
-        <p>Shown under “Still stuck? Contact the programme team”. Leave a field empty to hide it.</p>
+        <div><h2 id="help-contact-heading">Contact details</h2><p>Leave a field empty to hide it.</p></div>
       </div>
       <div className={styles.contactFields}>
         <label className={styles.field}><span>Email</span>
@@ -105,25 +100,22 @@ export default function HelpEditor({ initial }: { initial: V2HelpRecord }) {
 
     <section className={styles.card} aria-labelledby="help-questions-heading">
       <div className={styles.cardHead}>
-        <h2 id="help-questions-heading">Common questions <span>{rows.length}</span></h2>
-        <p>Students open each question to read its answer, in this order. Answers are plain text; a blank line starts a new paragraph.</p>
+        <div><h2 id="help-questions-heading">Common questions <span>{rows.length}</span></h2><p>Shown in this order. Plain text; a blank line starts a new paragraph.</p></div>
+        <button type="button" className={styles.add} onClick={add} disabled={rows.length >= V2_HELP_LIMITS.questions}><span aria-hidden="true">+ </span>Add question</button>
       </div>
       {rows.length ? <ol className={styles.questions}>
         {rows.map((row, index) => {
           const editing = open === row.id, problem = rowError(row);
           return <li key={row.id} className={styles.question} data-open={editing || undefined} data-invalid={(!!problem && !editing) || undefined}>
             <div className={styles.questionHead}>
-              <span className={styles.position} aria-hidden="true">{index + 1}</span>
               <button type="button" className={styles.questionToggle} aria-expanded={editing} aria-controls={`help-row-${row.id}`} onClick={() => setOpen(editing ? null : row.id)}>
                 <strong>{row.question.trim() || 'New question'}</strong>
                 {!editing && <small>{problem || row.answer.trim().split('\n')[0]}</small>}
               </button>
               <div className={styles.rowActions}>
-                <button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label={`Move question ${index + 1} up`} title="Move up">↑</button>
-                <button type="button" onClick={() => move(index, 1)} disabled={index === rows.length - 1} aria-label={`Move question ${index + 1} down`} title="Move down">↓</button>
-                <button type="button" className={styles.delete} onClick={() => remove(row, index)} aria-label={`Delete question ${index + 1}`} title="Delete">
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
-                </button>
+                <button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label={`Move question ${index + 1} up`} title="Move up">{icon('M12 19V5m-6 6 6-6 6 6')}</button>
+                <button type="button" onClick={() => move(index, 1)} disabled={index === rows.length - 1} aria-label={`Move question ${index + 1} down`} title="Move down">{icon('M12 5v14m6-6-6 6-6-6')}</button>
+                <button type="button" className={styles.delete} onClick={() => remove(row, index)} aria-label={`Delete question ${index + 1}`} title="Delete">{icon('M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3')}</button>
               </div>
             </div>
             {editing && <div id={`help-row-${row.id}`} className={styles.questionBody}>
@@ -140,7 +132,13 @@ export default function HelpEditor({ initial }: { initial: V2HelpRecord }) {
           </li>;
         })}
       </ol> : <p className={styles.empty}>No questions yet. Students see only the contact details until you add one.</p>}
-      <button type="button" className={styles.add} onClick={add} disabled={rows.length >= V2_HELP_LIMITS.questions}>+ Add question</button>
     </section>
+
+    {/* The save bar appears only while there is something to save, so the page stays calm otherwise. */}
+    {(dirty || saving) && <div className={styles.saveBar} role="region" aria-label="Unsaved changes">
+      <span>{saving ? 'Saving…' : 'Unsaved changes'}</span>
+      <button type="button" className={styles.ghost} onClick={discard} disabled={saving}>Discard</button>
+      <button type="button" className={styles.primary} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+    </div>}
   </div>;
 }
