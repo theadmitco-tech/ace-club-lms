@@ -21,27 +21,32 @@ export default function HelpEditor({ initial }: { initial: V2HelpRecord }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const focusRow = useRef<number | null>(null);
+  // Fields are only marked once a save has been tried, so a new question does not start out red.
+  const [attempted, setAttempted] = useState(false);
+  const focusField = useRef<string | null>(null);
 
-  const content: V2HelpContent = { questions: rows.map(row => ({ question: row.question.replace(/\s+/g, ' ').trim(), answer: tidy(row.answer) })), email: email.trim(), phone: phone.trim().replace(/\s+/g, ' ') };
+  // A question left completely blank is skipped rather than blocking the save.
+  const filled = rows.filter(row => row.question.trim() || row.answer.trim());
+  const content: V2HelpContent = { questions: filled.map(row => ({ question: row.question.replace(/\s+/g, ' ').trim(), answer: tidy(row.answer) })), email: email.trim(), phone: phone.trim().replace(/\s+/g, ' ') };
   const dirty = JSON.stringify(content) !== JSON.stringify(saved.content);
   const emailError = content.email && !V2_HELP_EMAIL.test(content.email) ? 'Enter a full email address, such as team@example.com.' : '';
   const phoneError = content.phone && !V2_HELP_PHONE.test(content.phone) ? 'Use digits, spaces, brackets or dashes, with an optional + at the start.' : '';
-  const rowError = (row: Row) => !row.question.trim() ? 'Add the question.' : !row.answer.trim() ? 'Add an answer.' : '';
+  const rowError = (row: Row) => !attempted || (!row.question.trim() && !row.answer.trim()) ? '' : !row.question.trim() ? 'Add the question.' : !row.answer.trim() ? 'Add an answer.' : '';
   const valid = !!parseV2HelpContent(content);
   useAdminDraftGuard(dirty);
 
   useEffect(() => {
-    if (focusRow.current === null) return;
-    document.getElementById(`help-question-${focusRow.current}`)?.focus();
-    focusRow.current = null;
+    if (focusField.current === null) return;
+    const field = document.getElementById(focusField.current);
+    field?.focus({ preventScroll: true }); field?.scrollIntoView({ block: 'center' });
+    focusField.current = null;
   });
 
   const update = (id: number, patch: Partial<Row>) => { setRows(list => list.map(row => row.id === id ? { ...row, ...patch } : row)); setError(''); };
   function add() {
     const id = nextId++;
     setRows(list => [...list, { id, question: '', answer: '' }]);
-    setOpen(id); focusRow.current = id; setMessage('New question added at the end.');
+    setOpen(id); focusField.current = `help-question-${id}`; setMessage('New question added at the end.');
   }
   function remove(row: Row, index: number) {
     setRows(list => list.filter(item => item.id !== row.id));
@@ -53,16 +58,23 @@ export default function HelpEditor({ initial }: { initial: V2HelpRecord }) {
     setMessage(`Question moved to position ${index + by + 1}.`);
   }
   function discard() {
-    setRows(toRows(saved.content)); setEmail(saved.content.email); setPhone(saved.content.phone); setOpen(null); setError('');
+    setRows(toRows(saved.content)); setEmail(saved.content.email); setPhone(saved.content.phone); setOpen(null); setError(''); setAttempted(false);
     setMessage('Changes discarded.');
   }
   async function save() {
-    if (!valid || saving) { if (!valid) setError('Some fields need attention before saving. Check the highlighted questions and contact details.'); return; }
+    if (saving) return;
+    if (!valid) {
+      setAttempted(true);
+      const bad = rows.find(row => (row.question.trim() || row.answer.trim()) && (!row.question.trim() || !row.answer.trim()));
+      if (bad) { setOpen(bad.id); focusField.current = `help-${bad.question.trim() ? 'answer' : 'question'}-${bad.id}`; }
+      setError(bad ? 'Some fields need attention: finish the highlighted question.' : 'Some fields need attention: check the contact details.');
+      return;
+    }
     setSaving(true); setError(''); setMessage('');
     const result = await saveHelpContentAction(content, saved.revision).catch(() => ({ status: 'error' as const, message: 'The Help page could not be saved. Check your connection and try again.' }));
     setSaving(false);
     if (result.status !== 'saved') { setError(result.message); return; }
-    setSaved(result.record); setRows(toRows(result.record.content)); setEmail(result.record.content.email); setPhone(result.record.content.phone); setOpen(null);
+    setSaved(result.record); setRows(toRows(result.record.content)); setEmail(result.record.content.email); setPhone(result.record.content.phone); setOpen(null); setAttempted(false);
     setMessage('Saved. Students now see these answers and contact details.');
   }
 
@@ -71,13 +83,12 @@ export default function HelpEditor({ initial }: { initial: V2HelpRecord }) {
   const status = saving ? 'Saving…' : saved.revision ? `Saved${savedAt ? ` · ${savedAt}` : ''}` : 'Built-in content · students see these until your first save';
   const icon = (path: string) => <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
 
-  return <div className={styles.workspace} data-dirty={dirty || undefined}>
+  return <div className={styles.workspace}>
     <header className={styles.header}>
       <h1 className="admin-page-title">Help</h1>
       <p className={styles.subtitle}>What students see on their Help page: common questions and how to reach the team.</p>
       <p className={styles.status} data-saved={!!saved.revision || undefined}>{status}</p>
     </header>
-    {error && <p className={styles.error} role="alert">{error}</p>}
     <p className={styles.srOnly} role="status" aria-live="polite">{message}</p>
 
     <section className={styles.card} aria-labelledby="help-contact-heading">
@@ -121,11 +132,11 @@ export default function HelpEditor({ initial }: { initial: V2HelpRecord }) {
             {editing && <div id={`help-row-${row.id}`} className={styles.questionBody}>
               <label className={styles.field}><span>Question</span>
                 <input id={`help-question-${row.id}`} value={row.question} maxLength={V2_HELP_LIMITS.question} onChange={event => update(row.id, { question: event.target.value })}
-                  aria-invalid={!row.question.trim() || undefined} placeholder="What do students ask?" />
+                  aria-invalid={(attempted && !row.question.trim() && !!row.answer.trim()) || undefined} placeholder="What do students ask?" />
               </label>
               <label className={styles.field}><span>Answer <em>{row.answer.length}/{V2_HELP_LIMITS.answer}</em></span>
-                <textarea value={row.answer} maxLength={V2_HELP_LIMITS.answer} rows={Math.min(10, Math.max(4, Math.ceil(row.answer.length / 90) + row.answer.split('\n').length))}
-                  onChange={event => update(row.id, { answer: event.target.value })} aria-invalid={!row.answer.trim() || undefined} placeholder="The answer students will read" />
+                <textarea id={`help-answer-${row.id}`} value={row.answer} maxLength={V2_HELP_LIMITS.answer} rows={Math.min(10, Math.max(4, Math.ceil(row.answer.length / 90) + row.answer.split('\n').length))}
+                  onChange={event => update(row.id, { answer: event.target.value })} aria-invalid={(attempted && !row.answer.trim() && !!row.question.trim()) || undefined} placeholder="The answer students will read" />
               </label>
               <div className={styles.bodyActions}><button type="button" className={styles.secondary} onClick={() => setOpen(null)}>Done</button></div>
             </div>}
@@ -135,8 +146,8 @@ export default function HelpEditor({ initial }: { initial: V2HelpRecord }) {
     </section>
 
     {/* The save bar appears only while there is something to save, so the page stays calm otherwise. */}
-    {(dirty || saving) && <div className={styles.saveBar} role="region" aria-label="Unsaved changes">
-      <span>{saving ? 'Saving…' : 'Unsaved changes'}</span>
+    {(dirty || saving || error) && <div className={styles.saveBar} role="region" aria-label="Unsaved changes" data-error={error ? true : undefined}>
+      {error ? <span className={styles.barError} role="alert">{error}</span> : <span>{saving ? 'Saving…' : 'Unsaved changes'}</span>}
       <button type="button" className={styles.ghost} onClick={discard} disabled={saving}>Discard</button>
       <button type="button" className={styles.primary} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
     </div>}

@@ -12,6 +12,26 @@ import {initialState,respond,id} from '../v2-phase2/fixtures.mjs';
 import {V2_DEFAULT_STUDY_PLAN} from '../../../src/lib/v2StudyPlan.ts';
 const output=path.resolve(process.env.ADMIN_WORKFLOW_OUTPUT||path.join(tmpdir(),'ace-admin-workflow-browser'));
 await mkdir(output,{recursive:true});let state=initialState();
+function mockFixture(){
+ const batch=state.drafts[0]?.id??'none';
+ const students=[{id:id(701),name:'Asha Rao',email:'asha@example.test',batchIds:[batch]},{id:id(702),name:'Dev Mehta',email:'dev@example.test',batchIds:[batch]},{id:id(703),name:'Ira Shah',email:'ira@example.test',batchIds:[batch]},{id:id(704),name:'Kabir Sen',email:'kabir@example.test',batchIds:[]}];
+ const sec=(section,total,correct,extra={})=>({section,totalQuestions:total,correctAnswers:correct,unansweredQuestions:null,accuracy:Math.round(correct*10000/total)/100,sectionScore:null,percentile:null,...extra});
+ let n=0;const log=(userId,testDate,extra)=>({id:id(800+(++n)),userId,testType:'full',provider:'GMAT Official',testName:null,testDate,overallScore:null,overallPercentile:null,notes:null,createdAt:testDate+'T10:00:00Z',...extra});
+ const logs=[
+  log(id(701),'2026-10-04',{testName:'Official Mock 1',overallScore:595,overallPercentile:62,sections:[sec('quant',21,12,{sectionScore:78}),sec('verbal',23,14,{sectionScore:79}),sec('di',20,9,{sectionScore:74})]}),
+  log(id(701),'2026-10-25',{provider:'GMAT Club',testName:'GC 3',overallScore:625,sections:[sec('quant',21,14,{sectionScore:80}),sec('verbal',23,15,{sectionScore:80}),sec('di',20,11,{sectionScore:76})]}),
+  log(id(701),'2026-11-15',{testName:'Official Mock 2',overallScore:655,overallPercentile:81,notes:'Ran out of time on DI.\nReview table analysis.',sections:[sec('quant',21,16,{sectionScore:83}),sec('verbal',23,17,{sectionScore:81}),sec('di',20,11,{sectionScore:77})]}),
+  log(id(701),'2026-12-06',{testName:'Official Mock 3',overallScore:685,overallPercentile:90,sections:[sec('quant',21,17,{sectionScore:85}),sec('verbal',23,19,{sectionScore:83}),sec('di',20,13,{sectionScore:80})]}),
+  log(id(701),'2026-10-12',{testType:'sectional',provider:'Target Test Prep',sections:[sec('quant',20,13)]}),
+  log(id(701),'2026-11-02',{testType:'sectional',provider:'Target Test Prep',sections:[sec('quant',20,16,{percentile:78})]}),
+  log(id(701),'2026-11-20',{testType:'sectional',provider:'Experts’ Global',sections:[sec('verbal',23,17,{sectionScore:82})]}),
+  log(id(701),'2026-12-01',{testType:'sectional',provider:'GMAT Club',sections:[sec('di',14,9)]}),
+  log(id(702),'2026-11-08',{provider:'Manhattan Prep',testName:'MP CAT 1',overallScore:615,sections:[sec('quant',21,15),sec('verbal',23,13),sec('di',20,10)]}),
+  ...Array.from({length:6},(_,i)=>log(id(702),'2026-11-'+String(10+i*3).padStart(2,'0'),{testType:'sectional',provider:'GMAT Club',sections:[sec('quant',10,9)]})),
+  log(id(703),'2026-12-10',{testType:'sectional',provider:'Experts’ Global',sections:[sec('quant',10,5)]}),
+ ];
+ return {students,logs};
+}
 function studentDirectory(q='',page=1) {
  const query=q.toLowerCase();
  if(query==='unavailable')return {rows:[],hasNext:false,error:true};
@@ -21,11 +41,11 @@ function studentDirectory(q='',page=1) {
 }
 const studyPlanTopics={quant:['Fractions + Percentages + Ratios & Mixtures + SI/CI','Pipes & Cisterns + Work & Time + Speed, Time, Distance','Probability + Permutation & Combination','Polynomials + Functions + Equations + Inequalities','Number Properties + Multiples & Factors + Powers & Roots + Exponents','Averages + Descriptive Stats + Set Theory + Progressions'],verbal:['RC Intro to Tone + CR Inferences','RC Mind-Mapping + CR Finding the Assumptions','RC Primary Purpose + CR Strengthen/Weaken the Conclusion','RC Point of View + CR Evaluate the Conclusion','RC Inferences + CR Paradoxes','RC Function & Role + CR Boldface'],di:['Data Sufficiency','Graphical Interpretation','Table Analysis','Multi-Source Reasoning']};
 const studyPlanSessions=[...Object.entries(studyPlanTopics).flatMap(([section,topics],s)=>topics.map((topic,n)=>({section,key:id(700+s*10+n),title:`${{quant:'QA',verbal:'VA',di:'DI'}[section]} ${n+1}: ${topic}`}))),{section:'quant',key:id(790),title:'Geometry extras'}];
-const backend=createServer(async(req,res)=>{try{let body='';for await(const part of req)body+=part;const method=req.url.slice(1),args=JSON.parse(body);const result=method==='fixtureHelpRead'?(state.help??null):method==='fixtureHelpSave'?((state.help?.revision??0)!==args[1]?null:(state.help={revision:(state.help?.revision??0)+1,content:args[0],updatedAt:'2026-12-15T07:00:00Z'})):method==='fixtureStudyPlanRead'?(state.studyPlan??null):method==='fixtureStudyPlanSave'?((state.studyPlan?.revision??0)!==args[1]?null:(state.studyPlan={revision:(state.studyPlan?.revision??0)+1,plan:args[0],updatedAt:'2026-12-15T06:30:00Z'})):method==='fixtureStudyPlanSessions'?studyPlanSessions:method==='fixtureContentWorkspace'?{items:[],courses:state.drafts.filter(d=>!d.events.some(e=>e.kind==='live')).map(d=>({batchId:d.id,title:d.title,productCode:d.productCode,publicationRevision:1,sessions:d.sessions,anchors:d.sessions}))}:method==='fixtureStudentDirectory'?studentDirectory(...args):await respond(state,method,args);res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result));}catch{res.writeHead(500).end('Synthetic interruption');}});
+const backend=createServer(async(req,res)=>{try{let body='';for await(const part of req)body+=part;const method=req.url.slice(1),args=JSON.parse(body);const result=method==='fixtureMockLogs'?mockFixture():method==='fixtureHelpRead'?(state.help??null):method==='fixtureHelpSave'?((state.help?.revision??0)!==args[1]?null:(state.help={revision:(state.help?.revision??0)+1,content:args[0],updatedAt:'2026-12-15T07:00:00Z'})):method==='fixtureStudyPlanRead'?(state.studyPlan??null):method==='fixtureStudyPlanSave'?((state.studyPlan?.revision??0)!==args[1]?null:(state.studyPlan={revision:(state.studyPlan?.revision??0)+1,plan:args[0],updatedAt:'2026-12-15T06:30:00Z'})):method==='fixtureStudyPlanSessions'?studyPlanSessions:method==='fixtureContentWorkspace'?{items:[],courses:state.drafts.filter(d=>!d.events.some(e=>e.kind==='live')).map(d=>({batchId:d.id,title:d.title,productCode:d.productCode,publicationRevision:1,sessions:d.sessions,anchors:d.sessions}))}:method==='fixtureStudentDirectory'?studentDirectory(...args):await respond(state,method,args);res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result));}catch{res.writeHead(500).end('Synthetic interruption');}});
 await new Promise(resolve=>backend.listen(0,'127.0.0.1',resolve));
 const root=await createFixtureApp(backend.address().port,true);
 const put=async(file,body)=>{await mkdir(path.dirname(path.join(root,file)),{recursive:true});await writeFile(path.join(root,file),body);};
-const extra=['src/app/admin/v2/students/ManualEnrollment.tsx','src/app/admin/v2/students/EndLiveBatch.tsx','src/app/admin/v2/students/actions.ts','src/app/admin/v2/students/page.tsx','src/app/admin/v2/students/students.module.css','src/app/admin/v2/students/enrollment.module.css','src/app/admin/page.tsx','src/app/admin/v2/students/[studentId]/page.tsx','src/app/admin/v2/students/[studentId]/studentAccess.module.css','src/app/admin/v2/study-plan/page.tsx','src/app/admin/v2/study-plan/StudyPlanBoard.tsx','src/app/admin/v2/study-plan/actions.ts','src/app/admin/v2/study-plan/studyPlan.module.css','src/lib/v2StudyPlan.ts','src/app/admin/v2/help/page.tsx','src/app/admin/v2/help/HelpEditor.tsx','src/app/admin/v2/help/actions.ts','src/app/admin/v2/help/help.module.css','src/lib/v2Help.ts'];
+const extra=['src/app/admin/v2/students/ManualEnrollment.tsx','src/app/admin/v2/students/EndLiveBatch.tsx','src/app/admin/v2/students/actions.ts','src/app/admin/v2/students/page.tsx','src/app/admin/v2/students/students.module.css','src/app/admin/v2/students/enrollment.module.css','src/app/admin/page.tsx','src/app/admin/v2/students/[studentId]/page.tsx','src/app/admin/v2/students/[studentId]/studentAccess.module.css','src/app/admin/v2/study-plan/page.tsx','src/app/admin/v2/study-plan/StudyPlanBoard.tsx','src/app/admin/v2/study-plan/actions.ts','src/app/admin/v2/study-plan/studyPlan.module.css','src/lib/v2StudyPlan.ts','src/app/admin/v2/help/page.tsx','src/app/admin/v2/help/HelpEditor.tsx','src/app/admin/v2/help/actions.ts','src/app/admin/v2/help/help.module.css','src/lib/v2Help.ts','src/lib/mockLogs.ts','src/app/admin/v2/mocks/page.tsx','src/app/admin/v2/mocks/AdminMockOverview.tsx','src/app/admin/v2/mocks/[studentId]/page.tsx','src/app/admin/v2/mocks/mockPerformance.module.css','src/components/mocks/MockChart.tsx','src/components/mocks/MockAnalyticsView.tsx','src/components/mocks/MockHistory.tsx','src/components/mocks/mocks.module.css'];
 const testedSourceHashes={};for(const file of [...sources,...extra])testedSourceHashes[file]=createHash('sha256').update(await readFile(path.join(repo,file))).digest('hex');
 for(const file of extra){await mkdir(path.dirname(path.join(root,file)),{recursive:true});await copyFile(path.join(repo,file),path.join(root,file));}
 await put('src/app/admin/page.tsx',`import {redirect} from 'next/navigation';export default function Page(){redirect('/admin/v2/content');}`);
@@ -52,6 +72,9 @@ export type V2StudyPlanSaveResult={status:'saved';record:V2StudyPlanRecord}|{sta
 export async function readV2StudyPlan():Promise<V2StudyPlanRecord|null>{return (await call('fixtureStudyPlanRead') as V2StudyPlanRecord|null)??{revision:0,plan:V2_DEFAULT_STUDY_PLAN,updatedAt:null};}
 export async function saveV2StudyPlan(plan:unknown,expected:unknown):Promise<V2StudyPlanSaveResult>{if(!parseV2StudyPlan(plan))return {status:'error',message:'The Study Plan is incomplete.'};const record=await call('fixtureStudyPlanSave',plan,expected) as V2StudyPlanRecord|null;return record?{status:'saved',record}:{status:'conflict',message:'Another save changed the Study Plan after this page opened. Reload to see it, then make your changes again.'};}
 export async function readV2LibrarySessions():Promise<V2LibrarySession[]|null>{return await call('fixtureStudyPlanSessions') as V2LibrarySession[];}`);
+await put('src/lib/server/mockLogs.ts',`import {call} from '@/lib/server/fixture';import {parseMockLogs,type MockLog} from '@/lib/mockLogs';
+export type AdminMockStudent={id:string;name:string;email:string;batchIds:string[]};
+export async function listAdminMockLogs():Promise<{students:AdminMockStudent[];logs:MockLog[]}|null>{const data=await call('fixtureMockLogs') as {students:AdminMockStudent[];logs:unknown};return {students:data.students,logs:parseMockLogs(data.logs)};}`);
 await put('src/lib/server/v2Help.ts',`import {call} from '@/lib/server/fixture';import {V2_DEFAULT_HELP_QUESTIONS,parseV2HelpContent,type V2HelpRecord} from '@/lib/v2Help';
 export type V2HelpSaveResult={status:'saved';record:V2HelpRecord}|{status:'conflict'|'error';message:string};
 export async function readV2HelpContent():Promise<V2HelpRecord|null>{return (await call('fixtureHelpRead') as V2HelpRecord|null)??{revision:0,content:{questions:V2_DEFAULT_HELP_QUESTIONS,email:'',phone:''},updatedAt:null};}
@@ -137,6 +160,40 @@ try{
   await page.goto(origin+'/admin/v2/study-plan');await page.getByRole('heading',{name:'Study Plan',exact:true}).waitFor();
   await noOverflow(page);await page.screenshot({path:path.join(output,'admin-study-plan-mobile.png'),fullPage:true});
  },390);
+ await test('Mock Performance summarises the batch and each student, read-only',async page=>{
+  await page.goto(origin+'/admin/v2/mocks');await page.getByRole('heading',{name:'Mock Performance',exact:true,level:1}).waitFor();
+  const overview=page.getByRole('region',{name:/^Overview/});const metric=label=>overview.getByText(label,{exact:true}).locator('..').locator('strong').textContent();
+  assert.equal(await metric('Full mocks'),'5');assert.equal(await metric('Sectionals'),'11');assert.equal(await metric('Not logged yet'),'1 of 4');assert.equal(await metric('Avg latest score'),'650');
+  // Quant: Asha 88/124 = 70.97%, Dev 69/81 = 85.19%, Ira 5/10 = 50%; each student's accuracy first, then the mean.
+  assert.equal(await metric('Avg Quant accuracy'),'68.7%');
+  const rows=page.locator('tbody tr');assert.equal(await rows.count(),4);assert.match(await rows.first().textContent(),/Ira Shah/);
+  await page.getByRole('button',{name:/^Latest/}).click();assert.match(await rows.first().textContent(),/Asha Rao.*685/);
+await page.getByLabel('Batch',{exact:true}).selectOption({label:'No live batch'});assert.equal(await rows.count(),1);assert.equal(await metric('Not logged yet'),'1 of 1');await page.getByRole('button',{name:'Clear'}).click();
+  await page.getByLabel('Type',{exact:true}).selectOption('sectional');await page.getByLabel('Section',{exact:true}).selectOption('quant');assert.equal(await metric('Sectionals'),'9');assert.equal(await metric('Full mocks'),'0');
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/^Export CSV/}).click()]);
+  const csv=(await readFile(await download.path(),'utf8')).replace(/^\uFEFF/,'').split('\r\n');assert.equal(csv.length,10);assert.match(csv[0],/^Student,Email,Batch,Date,Provider/);assert.ok(csv.slice(1).every(line=>/,Sectional,Quant,/.test(line)));
+  await page.getByRole('button',{name:'Clear'}).click();await page.getByPlaceholder('Search by name or email').fill('dev');assert.equal(await rows.count(),1);await page.getByPlaceholder('Search by name or email').fill('');
+  assert.equal(await page.getByRole('button',{name:/^(Edit|Delete)/}).count(),0);
+  await page.screenshot({path:path.join(output,'admin-mock-performance.png'),fullPage:true});
+  await page.getByRole('link',{name:/Asha Rao/}).click();await page.getByRole('heading',{name:'Asha Rao',level:1}).waitFor();
+  await page.getByText('Providers used',{exact:true}).locator('..').getByText('Experts’ Global, GMAT Club, GMAT Official, Target Test Prep').waitFor();
+  assert.equal(await page.getByRole('region',{name:'Test history'}).locator('tbody > tr').count(),8);assert.equal(await page.getByRole('button',{name:/^(Edit|Delete)/}).count(),0);
+  await page.getByRole('region',{name:'Test history'}).getByRole('button',{name:'Details'}).nth(1).click();await page.getByText('Ran out of time on DI.',{exact:false}).waitFor();
+  await page.screenshot({path:path.join(output,'admin-mock-student.png'),fullPage:true});
+  await page.setViewportSize({width:390,height:900});await page.screenshot({path:path.join(output,'admin-mock-student-mobile.png'),fullPage:true});
+ },1440);
+ await test('Help editor skips blank questions and points to an unfinished one',async page=>{
+  await page.goto(origin+'/admin/v2/help');await page.getByRole('heading',{name:'Help',exact:true,level:1}).waitFor();
+  await page.getByRole('button',{name:'Add question',exact:true}).click();
+  assert.equal(await page.getByRole('region',{name:'Unsaved changes'}).count(),0,'A blank question alone should not ask to be saved');
+  assert.equal(await page.getByRole('textbox',{name:'Question',exact:true}).getAttribute('aria-invalid'),null);
+  await page.getByRole('textbox',{name:'Question',exact:true}).fill('Where are the slides?');
+  await page.getByRole('button',{name:'Save changes',exact:true}).click();
+  await page.getByRole('region',{name:'Unsaved changes'}).getByRole('alert').filter({hasText:'finish the highlighted question'}).waitFor();
+  assert.equal(await page.getByRole('textbox',{name:/^Answer/}).getAttribute('aria-invalid'),'true');assert.equal(state.help,undefined);
+  await page.waitForTimeout(800);await page.screenshot({path:path.join(output,'admin-help-unfinished.png')});
+  await page.getByRole('button',{name:'Discard',exact:true}).click();await page.getByRole('region',{name:'Unsaved changes'}).waitFor({state:'hidden'});
+ },1280);
  await test('Help editor changes contact details and adds, reorders and deletes questions',async page=>{
   await page.goto(origin+'/admin/v2/help');await page.getByRole('heading',{name:'Help',exact:true,level:1}).waitFor();
   assert.equal(await page.getByRole('navigation',{name:'Admin navigation',exact:true}).getByRole('button',{name:'Help',exact:true}).getAttribute('aria-current'),'page');
@@ -281,7 +338,7 @@ try{
   assert.equal(await page.getByLabel('Date',{exact:true}).first().inputValue(),'2026-12-10');assert.match(await timeText(page,'Start time (IST)'),/8:30 pm/);
   assert.equal(await page.getByLabel('Class name',{exact:true}).evaluate(el=>el===document.activeElement),true);assert.equal(state.calls.filter(call=>/saveV2/.test(call.method)).length,0);
  });
- await test('Four primary destinations open directly in course content',async page=>{await page.goto(origin+'/admin');await page.getByRole('heading',{name:'Course content'}).waitFor();assert.equal(new URL(page.url()).pathname,'/admin/v2/content');const nav=page.getByRole('navigation',{name:'Admin navigation',exact:true});assert.equal(await nav.getByRole('button').count(),5);for(const label of ['Course content','Batches','Students','Study Plan','Help'])await nav.getByRole('button',{name:label,exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Account management',exact:true}).isVisible(),false);await page.getByText('More tools',{exact:true}).click();await button(page,'Account management').waitFor();await button(page,'Payments').waitFor();assert.equal(await nav.getByRole('button',{name:'Students',exact:true}).evaluate(el=>{const box=el.getBoundingClientRect();return box.bottom<=el.parentElement.getBoundingClientRect().bottom;}),true);await page.getByText('More tools',{exact:true}).click();});
+ await test('Four primary destinations open directly in course content',async page=>{await page.goto(origin+'/admin');await page.getByRole('heading',{name:'Course content'}).waitFor();assert.equal(new URL(page.url()).pathname,'/admin/v2/content');const nav=page.getByRole('navigation',{name:'Admin navigation',exact:true});assert.equal(await nav.getByRole('button').count(),6);for(const label of ['Course content','Batches','Students','Mock Performance','Study Plan','Help'])await nav.getByRole('button',{name:label,exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Account management',exact:true}).isVisible(),false);await page.getByText('More tools',{exact:true}).click();await button(page,'Account management').waitFor();await button(page,'Payments').waitFor();assert.equal(await nav.getByRole('button',{name:'Students',exact:true}).evaluate(el=>{const box=el.getBoundingClientRect();return box.bottom<=el.parentElement.getBoundingClientRect().bottom;}),true);await page.getByText('More tools',{exact:true}).click();});
  await test('Live batches include combined subjects while content libraries stay separate',async page=>{
   const original=structuredClone(state.templates[0]);state.templates.push({...original,id:id(999),productCode:'full_course',document:{...original.document,title:'Retained combined template'}});state.drafts.push({...structuredClone(state.drafts[0]),id:id(998),productCode:'full_course',title:'Retained combined batch'});
   await page.goto(origin+'/admin/v2/templates');for(const subject of ['Quant','Verbal','DI'])await button(page,subject).waitFor();assert.equal(await button(page,'Full Course').count(),0);assert.equal(await page.getByText(/Retained combined template/).count(),0);

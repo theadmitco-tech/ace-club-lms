@@ -53,6 +53,7 @@ function AdminShellContent({ children, showCoursePublishing = false, workflowEna
     { href: '/admin/v2/content', label: 'Course content', icon: '▤' },
     { href: '/admin/v2/batches', label: 'Batches', icon: '▦' },
     { href: '/admin/v2/students', label: 'Students', icon: '○' },
+    { href: '/admin/v2/mocks', label: 'Mock Performance', icon: '' },
     { href: '/admin/v2/study-plan', label: 'Study Plan', icon: '' },
     { href: '/admin/v2/help', label: 'Help', icon: '' },
   ];
@@ -109,7 +110,7 @@ function AdminShellContent({ children, showCoursePublishing = false, workflowEna
                 setSidebarOpen(false);
               }}
             >
-              <span className="sidebar-nav-icon" aria-hidden="true">{workflowEnabled ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{item.href === '/admin/v2/content' ? <><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></> : item.href === '/admin/v2/batches' ? <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18M7 15h3m4 0h3"/></> : item.href === '/admin/v2/help' ? <><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17.2h.01"/></> : item.href === '/admin/v2/study-plan' ? <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M5.5 8h2m4 0h1m4 0h2M5.5 12h2m4 0h1"/></> : <><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 4v2"/></>}</svg> : item.icon}</span>
+              <span className="sidebar-nav-icon" aria-hidden="true">{workflowEnabled ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{item.href === '/admin/v2/content' ? <><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></> : item.href === '/admin/v2/batches' ? <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18M7 15h3m4 0h3"/></> : item.href === '/admin/v2/help' ? <><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17.2h.01"/></> : item.href === '/admin/v2/mocks' ? <><path d="M4 20V4M4 20h16"/><path d="m7 15 4-4 3 3 5-6"/></> : item.href === '/admin/v2/study-plan' ? <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M5.5 8h2m4 0h1m4 0h2M5.5 12h2m4 0h1"/></> : <><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 4v2"/></>}</svg> : item.icon}</span>
               <span className="sidebar-nav-label">{item.label}</span>
             </button>
           ))}
