@@ -116,16 +116,19 @@ const results = [], blocked = [], browserErrors = [];
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(check, timeout = 15000) { const deadline = Date.now() + timeout; let last; do { try { return await check(); } catch (error) { last = error; } await wait(100); } while(Date.now() < deadline); throw last; }
 // Study Plan: identity, enrolment, learning state and today's date (Week 2) are stubbed; the page and plan are real sources.
+// Linked classes show the course session's own topic; the saved plan (week 3 Friday left free) replaces the built-in one.
+const planTopics = { 'QA 1': 'Fractions + Percentages + Ratios & Mixtures + SI/CI', 'VA 5': 'RC Inferences + CR Paradoxes', 'DI 1': 'Data Sufficiency', 'DI 4': 'Multi-Source Reasoning' };
 const planSessions = JSON.stringify([
-  ...[1, 2, 3, 4, 5, 6].map(n => ({ key: id(600 + n), title: `QA ${n}: Quant topic ${n}`, section: 'quant', locked: false })),
-  ...[1, 2, 3, 4, 5, 6].map(n => ({ key: id(620 + n), title: `VA ${n}: Verbal topic ${n}`, section: 'verbal', locked: n === 5 })),
-  ...[1, 2, 3, 4].map(n => ({ key: id(640 + n), title: `DI ${n}: DI topic ${n}`, section: 'di', locked: false })),
+  ...[1, 2, 3, 4, 5, 6].map(n => ({ key: id(600 + n), title: `QA ${n}: ${planTopics[`QA ${n}`] ?? `Quant topic ${n}`}`, section: 'quant', locked: false })),
+  ...[1, 2, 3, 4, 5, 6].map(n => ({ key: id(620 + n), title: `VA ${n}: ${planTopics[`VA ${n}`] ?? `Verbal topic ${n}`}`, section: 'verbal', locked: n === 5 })),
+  ...[1, 2, 3, 4].map(n => ({ key: id(640 + n), title: `DI ${n}: ${planTopics[`DI ${n}`] ?? `DI topic ${n}`}`, section: 'di', locked: false })),
 ]);
 for (const [file, body] of [
   ['src/lib/server/portalAuthorization.ts', `export async function requirePortalRole(_role:string){void _role;return {id:'${id(9)}',role:'student'};}`],
   ['src/lib/server/studentProfile.ts', `export async function getMyDisplayName(){return 'Asha';}export function requestTime(){return Date.parse('2027-01-08T06:00:00Z');}`],
   ['src/lib/server/v2StudentSchedules.ts', `export async function getMyV2BatchSchedules(){return {status:'ready' as const,schedules:[{batchId:'${batchId}'}]};}`],
   ['src/lib/server/v2Learning.ts', `export async function getMyV2LearningState(batchId:string){return {batchId,sessions:${planSessions}};}`],
+  ['src/lib/server/v2StudyPlan.ts', `import {V2_DEFAULT_STUDY_PLAN} from '@/lib/v2StudyPlan';export async function readV2StudyPlan(){const plan=structuredClone(V2_DEFAULT_STUDY_PLAN);const week=plan.weeks[3];if(week.layout==='days')week.days[0]=null;return {revision:3,plan,updatedAt:null};}`],
 ]) { if (copied.has(file)) throw Error('The Study Plan fixture needs its own stub for ' + file); copied.add(file); await put(file, body); }
 await copySource('src/app/study-plan/page.tsx');
 async function test(name, run, mobile = false) {
@@ -429,6 +432,9 @@ async function runTests() {
     await open('RC Inferences + CR Paradoxes', id(625), 'verbal'); // a feedback-locked session still opens its course page
     await open('Multi-Source Reasoning', id(644), 'di');
     assert.equal(await page.getByRole('link').filter({ hasText: 'Two-Part Analysis' }).count(), 0);
+    assert.equal(await page.locator('li').filter({ has: page.getByRole('heading', { name: 'Week 3', exact: true }) }).getByText('No class', { exact: true }).count(), 1);
+    assert.equal(await page.getByText('Graphical Interpretation').count(), 0); // removed in the saved plan
+    await page.getByRole('link').filter({ hasText: 'Quant topic 2' }).waitFor(); // the session's own topic
     await page.getByText('Session coming soon', { exact: true }).waitFor();
     assert.deepEqual(await page.getByRole('link').filter({ hasText: /(Diagnostic|Mid-Course|End-of-Course) Mock/ }).evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/mocks', '/mocks', '/mocks']);
     assert.equal(await page.locator('li[aria-current="date"] h2').textContent(), 'Week 2');

@@ -40,3 +40,4 @@ a.entry:hover .go { color: var(--accent); transform: translateX(2px); }
   .now { margin-top: 0; }
   .days { grid-template-columns: 1fr; }
 }
+.free { display: grid; place-items: center start; min-height: 100%; padding: 12px 14px; border: 1px dashed #dbe3de; border-radius: 12px; color: #7b8a82; font-size: 13.5px; }
