@@ -75,7 +75,7 @@ test('history uses one lookahead row without dropping records and validates pagi
 });
 test('all new pages deny Production before authentication or data access', async () => {
   for(const file of ['src/app/courses/v2/page.tsx','src/app/account/access/page.tsx','src/app/admin/v2/access/page.tsx']) {
-    const deps=new Proxy({'react/jsx-runtime':{},'next/navigation':{notFound(){throw Error('NOT_FOUND');}},'@/lib/server/v2Phase1Feature':{isV2Phase1PreviewEnabled:()=>false}}, {getOwnPropertyDescriptor(target,key){return {configurable:true,enumerable:true,value:target[key]??{}};},get(target,key){return target[key]??{};}});
+    const deps=new Proxy({'react/jsx-runtime':{},'next/navigation':{notFound(){throw Error('NOT_FOUND');}},'@/lib/server/v2Phase1Feature':{isV2Phase1PreviewEnabled:()=>false,isV2CourseSalesEnabled:()=>false}}, {getOwnPropertyDescriptor(target,key){return {configurable:true,enumerable:true,value:target[key]??{}};},get(target,key){return target[key]??{};}});
     await assert.rejects(load(file,deps).default({searchParams:Promise.resolve({})}),/NOT_FOUND/);
   }
 });

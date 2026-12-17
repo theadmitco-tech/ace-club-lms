@@ -101,7 +101,7 @@ test('webhook provider failure is retryable and unknown or unsupported events gr
 test('ambiguous provider order creation cannot issue a second order on retry',async()=>{
  const id='10000000-0000-4000-8000-000000000001',student='10000000-0000-4000-8000-000000000002';
  const intent={id,student_id:student,state:'prepared',amount_paise:1000000};let providerCalls=0;
- const server=load('src/lib/server/v2Checkout.ts',{'server-only':{},'@/lib/v2PaymentMode':paymentMode,'./v2ServiceClient':{createV2ServiceClient:()=>({rpc:async name=>{
+ const server=load('src/lib/server/v2Checkout.ts',{'server-only':{},'@/lib/v2PaymentMode':paymentMode,'@/lib/v2Environment':environment,'./v2ServiceClient':{createV2ServiceClient:()=>({rpc:async name=>{
   if(name==='read_v2_checkout_service')return {data:{...intent}};
   if(name==='claim_v2_checkout_order'){intent.state='creating';return {data:true};}
   throw Error('unexpected database transition');
@@ -142,7 +142,7 @@ function reconciliationHarness(){
  const payment={entity:'payment',id:'pay_saved',order_id:'order_saved',status:'captured',captured:true,amount:1000000,currency:'INR',amount_refunded:0};
  const order={entity:'order',id:'order_saved',receipt:id,status:'paid',amount:1000000,amount_paid:1000000,amount_due:0,currency:'INR'};
  const state={payment,order,items:[payment],fail:false};const calls=[];
- const server=load('src/lib/server/v2Checkout.ts',{'server-only':{},'@/lib/v2PaymentMode':paymentMode,'./v2ServiceClient':{createV2ServiceClient:()=>({rpc:async(name,args)=>{
+ const server=load('src/lib/server/v2Checkout.ts',{'server-only':{},'@/lib/v2PaymentMode':paymentMode,'@/lib/v2Environment':environment,'./v2ServiceClient':{createV2ServiceClient:()=>({rpc:async(name,args)=>{
   calls.push({name,args});
   if(name==='read_v2_checkout_service')return {data:{id,provider_order_id:'order_saved',amount_paise:1000000}};
   if(name==='fulfill_v2_checkout')return {data:{state:'fulfilled'}};
@@ -249,7 +249,7 @@ test('paused checkout refuses new registrations and payment attempts but still r
 });
 test('paused server refuses to create a provider order',async()=>{
  const id='10000000-0000-4000-8000-000000000001',student='10000000-0000-4000-8000-000000000002';let providerCalls=0;
- const server=load('src/lib/server/v2Checkout.ts',{'server-only':{},'@/lib/v2PaymentMode':paymentMode,'./v2ServiceClient':{createV2ServiceClient:()=>({rpc:async()=>{throw Error('no database call expected');}})},
+ const server=load('src/lib/server/v2Checkout.ts',{'server-only':{},'@/lib/v2PaymentMode':paymentMode,'@/lib/v2Environment':environment,'./v2ServiceClient':{createV2ServiceClient:()=>({rpc:async()=>{throw Error('no database call expected');}})},
   '@/utils/supabase/server':{},'@/lib/v2Checkout':domain,'./v2Razorpay':{...provider,razorpayRequest:async()=>{providerCalls++;return {};}}},
   {process:{env:{...env,...testKeys,V2_CHECKOUT_NEW_ORDERS_PAUSED:'true'}}});
  assert.equal(server.isV2CheckoutEnabled(),true);assert.equal(server.isV2NewCheckoutOpen(),false);

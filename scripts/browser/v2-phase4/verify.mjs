@@ -74,7 +74,7 @@ await copySource('src/components/student/StudentCourseNav.tsx');
 await copySource('src/app/dashboard/dashboard.css');
 await copySource('public/5.svg');await copySource('public/6.svg');
 await put('src/lib/server/v2LearningFeature.ts','export function isV2LearningEnabled(){return true;}');
-await put('src/lib/server/v2Phase1Feature.ts','export function isV2Phase1PreviewEnabled(){return true;}');
+await put('src/lib/server/v2Phase1Feature.ts','export function isV2Phase1PreviewEnabled(){return true;}\nexport function isV2CourseSalesEnabled(){return true;}');
 await put('src/app/globals.css', (await readFile(path.join(repo, 'src/app/globals.css'), 'utf8')).replace(/^@import url\(.*\);\r?\n/gm, ''));
 await put('package.json', JSON.stringify({ private: true, dependencies: { next: '16.2.4', react: '19.2.4', 'react-dom': '19.2.4' } }));
 await put('tsconfig.json', await readFile(path.join(repo, 'tsconfig.json')));

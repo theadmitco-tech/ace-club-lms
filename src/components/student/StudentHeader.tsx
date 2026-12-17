@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { isV2LearningEnabled } from '@/lib/server/v2LearningFeature';
 import previewStyles from './studentPreview.module.css';
 import styles from './studentHeader.module.css';
-import { isV2Phase1PreviewEnabled } from '@/lib/server/v2Phase1Feature';
+import { isV2CourseSalesEnabled, isV2Phase1PreviewEnabled } from '@/lib/server/v2Phase1Feature';
 import { BrandLogo } from '@/components/BrandLogo';
 import { SignOutButton } from './SignOutButton';
 import { StudentCourseNav } from './StudentCourseNav';
@@ -16,6 +16,7 @@ function getInitials(name: string) {
 export function StudentHeader({ studentName }: { studentName: string; courses?: { href: string; title: string; current: boolean }[] }) {
   const preview = isV2Phase1PreviewEnabled();
   const learning = isV2LearningEnabled();
+  const sales = isV2CourseSalesEnabled();
   if (!learning) {
     // Students on the earlier course system keep its navigation unchanged.
     return (
@@ -24,7 +25,7 @@ export function StudentHeader({ studentName }: { studentName: string; courses?: 
           <Link className="student-brand" href="/dashboard" aria-label="Ace Club student home"><BrandLogo variant="light" className="student-brand-logo" preload /></Link>
           <nav className="student-navigation" aria-label="Student navigation">
             <Link href="/dashboard">{preview ? 'My learning' : 'Home'}</Link>
-            {preview && <><Link href="/account/access" prefetch={false}>My access</Link><Link href="/courses/v2" prefetch={false}>Explore courses</Link></>}
+            {preview && <><Link href="/account/access" prefetch={false}>My access</Link>{sales && <Link href="/courses/v2" prefetch={false}>Explore courses</Link>}</>}
             <Link href="/schedule">Schedule</Link><Link href="/resources">Resources</Link><Link className="student-navigation-secondary" href="/practice">Practice log</Link>
           </nav>
           <div className="student-account">

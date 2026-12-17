@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { isV2NewCheckoutOpen } from '@/lib/server/v2Checkout';
 import { notFound, redirect } from 'next/navigation';
-import { isV2Phase1PreviewEnabled } from '@/lib/server/v2Phase1Feature';
+import { isV2CourseSalesEnabled } from '@/lib/server/v2Phase1Feature';
 import { quoteV2Products } from '@/lib/server/v2Products';
 import { getMyV2Portal, loadV2RenewalPrice } from '@/lib/server/v2Portal';
 import type { V2ProductCode } from '@/lib/v2Products';
@@ -23,7 +23,7 @@ const quote = async (codes: V2ProductCode[]) => { try { return (await quoteV2Pro
 
 /** Choose your GMAT programme: the Live Course or one to three recorded subjects. */
 export default async function CourseSelectionPage({ searchParams }: { searchParams: Promise<{ course?: string | string[]; add?: string | string[] }> }) {
-  if (!isV2Phase1PreviewEnabled()) notFound();
+  if (!isV2CourseSalesEnabled()) notFound();
   const params = await searchParams;
   // Older links that carry a selection keep opening the course detail page.
   if (params.course !== undefined) {

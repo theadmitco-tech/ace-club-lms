@@ -74,7 +74,7 @@ export type V2OtherSubject = { section: 'quant' | 'verbal' | 'di'; href: string 
  * `navigation="header"`: the student header drives the subject and view through the URL, so the
  * in-page tabs and subject switch are hidden. `inline` keeps them (Admin preview, fixtures).
  */
-export function V2LearningWorkspace({ course, learning, initialView = 'recordings', placements = [], preview = false, otherSubjects = [], navigation = 'inline', initialSubject, initialSession, feedbackFormUrls, liveSchedule }: { course: V2PublishedCourse; learning: V2LearningState; initialView?: 'recordings' | 'live'; placements?: ContentPlacementView[]; preview?: boolean; otherSubjects?: V2OtherSubject[]; navigation?: 'inline' | 'header'; initialSubject?: string; initialSession?: string; feedbackFormUrls?: Record<string, string>; liveSchedule?: V2ScheduledClass[] | null }) {
+export function V2LearningWorkspace({ course, learning, initialView = 'recordings', placements = [], preview = false, otherSubjects = [], navigation = 'inline', initialSubject, initialSession, feedbackFormUrls, liveSchedule, addSubjects = true }: { course: V2PublishedCourse; learning: V2LearningState; initialView?: 'recordings' | 'live'; placements?: ContentPlacementView[]; preview?: boolean; otherSubjects?: V2OtherSubject[]; navigation?: 'inline' | 'header'; initialSubject?: string; initialSession?: string; feedbackFormUrls?: Record<string, string>; liveSchedule?: V2ScheduledClass[] | null; addSubjects?: boolean }) {
   const headerNavigation = navigation === 'header' && !preview;
   const router = useRouter();
   // The fixed reading pages before and after the course appear only once they have something to read.
@@ -190,8 +190,8 @@ export function V2LearningWorkspace({ course, learning, initialView = 'recording
           : <button key={item.section} type="button" className={styles.lockedSubject} aria-pressed={lockedSubject === item.section} aria-label={`${sectionName(item.section)}, not in your package`} onClick={() => setLockedSubject(item.section)}><span aria-hidden="true">🔒</span>{sectionName(item.section)}</button>)}</div>}
       {lockedSubject ? <section className={styles.upsell} aria-labelledby="locked-subject-heading"><span className={styles.gateIcon} aria-hidden="true">🔒</span><div>
         <h2 id="locked-subject-heading">{sectionName(lockedSubject)} isn’t in your package yet</h2>
-        <p>Add it to get every {sectionName(lockedSubject)} session, recording and worksheet. You pay for the new subject only, and your portal access renews for three months.</p>
-        <div className={styles.row}><Link className={styles.primary} href={`/courses/v2?add=${lockedSubject}`} prefetch={false}>Add {sectionName(lockedSubject)}</Link>{headerNavigation ? <Link className={styles.secondary} href={`?subject=${subject}`}>Back to {sectionName(subject)}</Link> : <button type="button" className={styles.secondary} onClick={() => setLockedSubject(null)}>Back to {sectionName(subject)}</button>}</div>
+        <p>{addSubjects ? `Add it to get every ${sectionName(lockedSubject)} session, recording and worksheet. You pay for the new subject only, and your portal access renews for three months.` : `To add ${sectionName(lockedSubject)}, contact the programme team.`}</p>
+        <div className={styles.row}>{addSubjects && <Link className={styles.primary} href={`/courses/v2?add=${lockedSubject}`} prefetch={false}>Add {sectionName(lockedSubject)}</Link>}{headerNavigation ? <Link className={styles.secondary} href={`?subject=${subject}`}>Back to {sectionName(subject)}</Link> : <button type="button" className={styles.secondary} onClick={() => setLockedSubject(null)}>Back to {sectionName(subject)}</button>}</div>
       </div></section> : <>
       <div className={styles.layout} data-outline={outlineOpen ? 'open' : 'closed'}>
         <aside className={styles.outline} aria-label="Course outline">

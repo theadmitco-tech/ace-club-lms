@@ -4,13 +4,14 @@ import { type SalesBatch, type CheckoutSummary, type PurchasePackage } from '@/l
 import { capturedPaymentMatches, razorpayRequest, paymentConfiguration } from './v2Razorpay';
 import { v2PaymentConfig, v2NewCheckoutsPaused, type V2PaymentMode } from '@/lib/v2PaymentMode';
 import { createV2ServiceClient } from './v2ServiceClient';
+import { v2CourseSalesAllowed } from '@/lib/v2Environment';
 
 /** Checkout and paid-order reconciliation are available in this deployment's payment mode. */
 export function isV2CheckoutEnabled() { return v2PaymentConfig(process.env) !== null; }
 /** The validated payment mode, for wording that must match whether money is charged. */
 export function v2CheckoutMode(): V2PaymentMode | null { return v2PaymentConfig(process.env)?.mode ?? null; }
 /** New checkouts and payment attempts; already-paid reconciliation stays available while paused. */
-export function isV2NewCheckoutOpen() { return isV2CheckoutEnabled() && !v2NewCheckoutsPaused(process.env); }
+export function isV2NewCheckoutOpen() { return isV2CheckoutEnabled() && !v2NewCheckoutsPaused(process.env) && v2CourseSalesAllowed(process.env); }
 export function checkoutService() {
   if (!isV2CheckoutEnabled()) throw new Error('Checkout unavailable');
   // The deployment's approved project only; mismatched or cross-project keys are refused.
