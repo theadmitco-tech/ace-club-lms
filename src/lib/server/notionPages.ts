@@ -21,8 +21,11 @@ async function fetchPublicPage(pageId: string): Promise<ExtendedRecordMap> {
       .getPage(pageId, { fetchRelationPages: false, throwOnCollectionErrors: false });
   } catch (error) {
     const status = Number((error as { statusCode?: unknown; status?: unknown }).statusCode ?? (error as { status?: unknown }).status);
-    // Notion answers 400/403/404 for pages that don't exist or aren't published to the web.
-    throw new NotionPageError([400, 401, 403, 404].includes(status) ? 'unpublished' : 'unavailable');
+    // Notion answers 400/403/404 for pages that don't exist, or an empty page record (reported by the
+    // client as "Notion page not found") for pages that aren't published, were deleted or sit in a
+    // private workspace.
+    const notFound = String((error as { message?: unknown } | null)?.message ?? '').startsWith('Notion page not found');
+    throw new NotionPageError(notFound || [400, 401, 403, 404].includes(status) ? 'unpublished' : 'unavailable');
   }
   const recordMap = normalizeNotionRecordMap(raw);
   if (!hasV2ReadingContent(recordMap, pageId)) throw new NotionPageError('empty');
