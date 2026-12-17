@@ -248,6 +248,7 @@ test('course page never serializes stale resource URLs against newer gates or mi
     '@/components/student/V2LearningWorkspace': { V2LearningWorkspace: 'LearningWorkspace' },
     '@/lib/server/portalAuthorization': { requirePortalRole: async () => ({ id: '10000000-0000-4000-8000-000000000001', role: 'student' }) },
     '@/lib/server/v2StudentScheduleFeature': { isV2StudentScheduleEnabled: () => true },
+    '@/lib/server/v2Phase1Feature': { isV2CourseSalesEnabled: () => true },
     '@/lib/server/v2StudentDelivery': { getMyV2PublishedCourse: async () => privateCourse },
     '@/lib/server/v2ContentPublishing': {readMyContentPlacements:async()=>[]},
     '@/components/student/StudentHeader': { StudentHeader: 'Header' }, '@/components/student/V2CourseSessionView': { V2CourseSessionView: 'LegacySession' },

@@ -108,3 +108,12 @@ test('the privileged V2 client uses only this deployment\'s project with matchin
     { ...preview, ...stagingKeys, NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid' },
   ]) assert.equal(policy.v2ServiceConfig(env), null, JSON.stringify(Object.keys(env)));
 });
+
+test('Course sales stay closed in Production until their own flag is set, and open in Preview and local development', () => {
+  assert.equal(policy.v2CourseSalesAllowed(released), false);
+  for (const value of ['yes', 'TRUE', '', '1']) assert.equal(policy.v2CourseSalesAllowed({ ...released, V2_COURSE_SALES_ENABLED: value }), false, value);
+  assert.equal(policy.v2CourseSalesAllowed({ ...released, V2_COURSE_SALES_ENABLED: 'true' }), true);
+  const { V2_PRODUCTION_RELEASE_ENABLED, ...unreleased } = released; void V2_PRODUCTION_RELEASE_ENABLED;
+  assert.equal(policy.v2CourseSalesAllowed({ ...unreleased, V2_COURSE_SALES_ENABLED: 'true' }), false);
+  for (const env of [preview, local]) assert.equal(policy.v2CourseSalesAllowed(env), true);
+});

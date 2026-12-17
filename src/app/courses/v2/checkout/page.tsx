@@ -5,10 +5,11 @@ import { quoteV2Products } from '@/lib/server/v2Products';
 import { getMyV2Portal } from '@/lib/server/v2Portal';
 import CheckoutForm, { type CheckoutOffer } from './CheckoutForm';
 import { parseCourseSelection } from '@/lib/v2CoursePresentation';
+import { isV2CourseSalesEnabled } from '@/lib/server/v2Phase1Feature';
 import styles from '@/components/courses/courses.module.css';
 export const dynamic = 'force-dynamic';
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ renew?: string; auth?: string; course?: string | string[] }> }) {
-  if (!isV2CheckoutEnabled()) notFound();
+  if (!isV2CheckoutEnabled() || !isV2CourseSalesEnabled()) notFound();
   const params = await searchParams;
   const loaded = await Promise.all([loadV2Sales(), loadV2CheckoutAccount(), getMyV2Portal()]).catch(() => null);
   if (!loaded || !loaded[0]) return <main className={styles.main}><h1>Registration is temporarily unavailable</h1><p>The catalogue or account could not be verified. Please retry shortly.</p><Link href="/courses/v2">Return to courses</Link></main>;

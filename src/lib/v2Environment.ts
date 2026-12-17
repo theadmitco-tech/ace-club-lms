@@ -73,6 +73,13 @@ export function v2Phase1SurfacesAllowed(env: Env): boolean {
   return context === 'preview' || context === 'development' || isV2ProductionReleaseApproved(env);
 }
 
+/** The course page, checkout and renewal: always in Preview and development; in Production only once
+ *  V2_COURSE_SALES_ENABLED is 'true', so selling can stay closed while the rest of V2 is live. */
+export function v2CourseSalesAllowed(env: Env): boolean {
+  if (!v2Phase1SurfacesAllowed(env)) return false;
+  return v2DeploymentContext(env) !== 'production' || env.V2_COURSE_SALES_ENABLED === 'true';
+}
+
 // ── Supabase key consistency ───────────────────────────────────────────────
 // A local consistency check, not provider authentication: Supabase itself
 // still rejects a key used against another project. It catches keys pasted

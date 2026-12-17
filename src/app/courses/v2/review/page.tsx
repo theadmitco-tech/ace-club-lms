@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { isV2Phase1PreviewEnabled } from '@/lib/server/v2Phase1Feature';
+import { isV2CourseSalesEnabled } from '@/lib/server/v2Phase1Feature';
 import { isV2CheckoutEnabled } from '@/lib/server/v2Checkout';
 import { loadCourseCatalogue } from '@/lib/server/v2CourseWorkspace';
 import { quoteV2Products } from '@/lib/server/v2Products';
@@ -23,7 +23,7 @@ const STAGES = [
 
 /** One offer in detail: what you'll learn, a look inside a session, and the price. */
 export default async function CourseReviewPage({ searchParams }: { searchParams: Promise<{ course?: string | string[] }> }) {
-  if (!isV2Phase1PreviewEnabled()) notFound();
+  if (!isV2CourseSalesEnabled()) notFound();
   const params = await searchParams;
   const selection = parseCourseSelection(params.course);
   const products = await loadCourseCatalogue();

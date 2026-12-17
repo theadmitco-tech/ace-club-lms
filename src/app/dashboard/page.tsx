@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { isV2Phase1PreviewEnabled } from '@/lib/server/v2Phase1Feature';
+import { isV2CourseSalesEnabled, isV2Phase1PreviewEnabled } from '@/lib/server/v2Phase1Feature';
 import previewStyles from '@/components/student/studentPreview.module.css';
 import { PortalResourceCard } from '@/components/student/PortalResourceCard';
 import { ResourceCard } from '@/components/student/ResourceCard';
@@ -55,7 +55,7 @@ export default async function DashboardPage() {
           <section className="student-state">
             <span className="state-kicker">No course assigned</span>
             <h1>Your course will appear here</h1>
-            <p>You are signed in, but no cohort is assigned to your account. Contact the programme team if you expected access.</p>{preview && <nav className={previewStyles.workspaceLinks} aria-label="Course shortcuts"><Link href="/courses/v2" prefetch={false}>Explore courses</Link><Link href="/account/access" prefetch={false}>Check my access</Link></nav>}
+            <p>You are signed in, but no cohort is assigned to your account. Contact the programme team if you expected access.</p>{preview && <nav className={previewStyles.workspaceLinks} aria-label="Course shortcuts">{isV2CourseSalesEnabled() && <Link href="/courses/v2" prefetch={false}>Explore courses</Link>}<Link href="/account/access" prefetch={false}>Check my access</Link></nav>}
           </section>
         </main>
       </div>

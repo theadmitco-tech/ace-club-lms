@@ -10,6 +10,7 @@ import { getMyV2BatchSchedules } from '@/lib/server/v2StudentSchedules';
 import { V2_TEMPLATE_PRODUCTS } from '@/lib/v2Templates';
 import { getMyDisplayName, requestTime } from '@/lib/server/studentProfile';
 import { getMyV2Access } from '@/lib/server/v2Products';
+import { isV2CourseSalesEnabled } from '@/lib/server/v2Phase1Feature';
 import type { V2LearningState } from '@/lib/v2Learning';
 import '../../dashboard/dashboard.css';
 
@@ -34,7 +35,7 @@ export default async function EnrolledSchedulePage(props: { searchParams?: Promi
     const ready: { publication: { batchId: string; productCode: keyof typeof V2_TEMPLATE_PRODUCTS }; learning: V2LearningState | null }[] = batches?.filter(batch => batch.learning) ?? [];
     const holding = subject ? ready.filter(batch => (V2_TEMPLATE_PRODUCTS[batch.publication.productCode].sections as readonly string[]).includes(subject)) : ready;
     // Every course was checked and none holds the subject: offer it in Explore courses.
-    if (subject && ready.length && ready.length === batches?.length && !holding.length) redirect(`/courses/v2?add=${subject}`);
+    if (subject && ready.length && ready.length === batches?.length && !holding.length && isV2CourseSalesEnabled()) redirect(`/courses/v2?add=${subject}`);
     const candidates = holding.length ? holding : ready;
     const landing = (live ? candidates.find(batch => batch.learning?.liveRegistered) : undefined) ?? candidates.find(batch => batch.learning?.lastSessionKey) ?? candidates[0];
     const suffix = live ? '?view=live' : subject ? `?subject=${subject}` : '';
