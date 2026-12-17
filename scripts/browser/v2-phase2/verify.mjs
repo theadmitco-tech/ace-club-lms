@@ -181,11 +181,10 @@ async function runTests() {
     assert.deepEqual(await session.locator('h4 > span').allTextContents(), ['Pre-class read', 'Recording', 'Post-class read', 'Worksheet']);
     assert.equal(requests.length, 0);
     assert.equal(await session.locator('iframe').count(), 0);
-    // Notion readings open their public page in a new tab instead of an embed that browsers often block.
-    const notionRead = session.getByRole('link', { name: /^Read .+ in a new tab$/ }).first();
-    assert.match(await notionRead.getAttribute('href'), /^https:\/\/nebula-darkness-356\.notion\.site\/[a-f0-9]{32}$/);
-    assert.equal(await notionRead.getAttribute('target'), '_blank'); assert.equal(await notionRead.textContent(), 'Read ↗');
-    assert.equal(await session.getByRole('button', { name: 'Read here', exact: true }).count(), 0);
+    // Notion readings are shown on this site; the new-tab link opens the public Notion page.
+    await button(session, 'Read here').first().click(); await text(session, 'Synthetic reading body');
+    await visible(session.locator('.notion b').filter({ hasText: 'Bold content' }));
+    assert.equal(await session.getByRole('link', { name: 'Reference link' }).getAttribute('href'), 'https://example.test/reading-reference');
     await button(session, 'Watch here').click();
     assert.equal(await session.locator('iframe').getAttribute('src'), 'https://www.youtube-nocookie.com/embed/abcdefghijk');
     // Only one resource stays open: opening the recording closed the reading.
@@ -343,7 +342,8 @@ async function runTests() {
     preview = review.getByRole('article', { name: 'Session content: Ordered reading session' });
     await visible(preview.getByRole('heading', { name: 'Second reading', exact: true }));
     assert.deepEqual(await preview.locator('h5').allTextContents(), ['Second reading', 'First reading']);
-    assert.equal(await preview.getByRole('link', { name: /^Read .+ in a new tab$/ }).count(), 2);
+    await button(review, 'Read here').first().click();
+    await text(preview, 'Synthetic reading body');
     assert.deepEqual(state.drafts[0], saved); assert.equal(state.publications.length, 0);
     await screenshot(page, 'reading-publication-preview');
   });

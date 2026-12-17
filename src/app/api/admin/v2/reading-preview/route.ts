@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { NotionAPI } from 'notion-client';
+import { loadPublicNotionPage, notionFailureStatus } from '@/lib/server/notionPages';
 import { getPortalIdentity } from '@/lib/server/portalAuthorization';
 import { isV2TemplateAuthoringEnabled } from '@/lib/server/v2TemplateFeature';
 import { isV2BatchAuthoringEnabled } from '@/lib/server/v2BatchFeature';
-import { hasV2ReadingContent } from '@/lib/v2ReadingPreview';
 
 export const dynamic = 'force-dynamic';
 const response = (value: unknown, status: number) => NextResponse.json(value, {
@@ -23,10 +22,11 @@ export async function GET(request: NextRequest) {
       || [...request.nextUrl.searchParams.keys()].some((key) => key !== 'pageId')
       || request.nextUrl.searchParams.getAll('pageId').length !== 1) return response({ error: 'Invalid reading reference' }, 400);
     // No token, custom API host, arbitrary URL or caller identity is accepted.
-    const notion = new NotionAPI({ ofetchOptions: { timeout: 10000, retry: 0 } });
-    const recordMap = await notion.getPage(pageId, { fetchRelationPages: false, throwOnCollectionErrors: true });
-    if (!hasV2ReadingContent(recordMap, pageId)) return response({ error: 'The reading is empty or unavailable' }, 422);
-    return response(recordMap, 200);
+    try { return response(await loadPublicNotionPage(pageId), 200); }
+    catch (error) {
+      return notionFailureStatus(error) === 422 ? response({ error: 'The reading is empty or isn’t published to the web in Notion' }, 422)
+        : response({ error: 'The reading could not be loaded. Check its sharing settings and retry.' }, 502);
+    }
   } catch {
     return response({ error: 'The reading could not be loaded. Check its sharing settings and retry.' }, 502);
   }

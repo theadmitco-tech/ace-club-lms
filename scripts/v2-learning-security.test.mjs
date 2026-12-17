@@ -190,7 +190,9 @@ test('Phase 4 reading requires exact session context and denies locked resources
   let course = { sessions: [{ key: sessionKey, content: { preSessionReads: [resource], postSessionReads: [], materials: [] } }] };
   const route = load('src/app/api/v2/course-reading/route.ts', {
     'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200, headers: options.headers }) } },
-    'notion-client': { NotionAPI: class { async getPage() { reads++; return {}; } } },
+    '@/lib/server/notionPages': load('src/lib/server/notionPages.ts', { 'server-only': {}, 'next/cache': { unstable_cache: fn => fn },
+      'notion-client': { NotionAPI: class { async getPage() { reads++; return {}; } } }, '@/lib/notionRecordMap': load('src/lib/notionRecordMap.ts'),
+      '@/lib/v2ReadingPreview': { hasV2ReadingContent: () => true } }),
     '@/lib/server/v2StudentDelivery': { getMyV2PublishedCourse: async () => { courseReads++; return course; } },
     '@/lib/server/v2LearningFeature': { isV2LearningEnabled: () => enabled },
     '@/lib/v2Meetings': { isV2MeetingBatchId: uuid },

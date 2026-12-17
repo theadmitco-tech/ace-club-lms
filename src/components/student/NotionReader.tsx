@@ -40,23 +40,25 @@ function NotionReaderContent({
   title = 'Notion pre-read', mode = 'student', readingType = 'pre-read', endpoint, allowSourceEmbedFallback = false,
 }: NotionReaderProps) {
   const [recordMap, setRecordMap] = useState<ExtendedRecordMap | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed' | 'source-fallback'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed' | 'unpublished' | 'source-fallback'>('loading');
   const [requestKey, setRequestKey] = useState(0);
   const notionUrl = getNotionUrl(sourceUrl);
   const links = notionUrl && v2ReadingPageId(notionUrl) === pageId ? v2NotionPublicLinks(notionUrl) : null;
-  // Published embeds are shown as they are; other Notion links fall back to the page's public embed.
-  const embedUrl = mode === 'student' && !endpoint && notionUrl && new URL(notionUrl).pathname.split('/').includes('ebd') ? links?.embed ?? null : null;
-  const fallbackEmbedUrl = allowSourceEmbedFallback ? links?.embed ?? null : null;
+  // Readings are shown on this site from Notion's published content, so they open in every browser.
+  // Notion's own embed is only a fallback when Notion can't be reached from the server.
+  const fallbackEmbedUrl = allowSourceEmbedFallback || mode === 'student' ? links?.embed ?? null : null;
 
   useEffect(() => {
-    if (embedUrl) return;
-
     let ignore = false;
     const controller = new AbortController();
     const path = endpoint ?? (mode === 'admin-preview' ? '/api/admin/v2/reading-preview' : '/api/notion');
     fetch(`${path}${path.includes('?') ? '&' : '?'}pageId=${encodeURIComponent(pageId)}`, { signal: controller.signal, cache: 'no-store', credentials: 'same-origin' })
       .then(async (response) => {
         if (!response.ok) {
+          if (!ignore && response.status === 422 && mode === 'student') {
+            setStatus('unpublished');
+            return;
+          }
           if (!ignore && fallbackEmbedUrl && [422,502,503,504].includes(response.status)) {
             setStatus('source-fallback');
             return;
@@ -78,7 +80,7 @@ function NotionReaderContent({
       ignore = true;
       controller.abort();
     };
-  }, [embedUrl, fallbackEmbedUrl, pageId, requestKey, mode, endpoint]);
+  }, [fallbackEmbedUrl, pageId, requestKey, mode, endpoint]);
 
   // Some browsers (Safari, private windows) block the storage Notion needs inside another site, and Notion
   // then shows "This page couldn't be found"; the same page opened in its own tab loads normally.
@@ -91,8 +93,14 @@ function NotionReaderContent({
       loading="eager" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div>
   </div>;
 
-  if (embedUrl) return embedded(embedUrl);
   if (status === 'source-fallback' && fallbackEmbedUrl) return embedded(fallbackEmbedUrl);
+
+  if (status === 'unpublished') {
+    return <div className="material-status material-status-error" role="alert">
+      <strong>This {readingType} isn&apos;t available online yet</strong>
+      <p>Its Notion page isn&apos;t published, so it can&apos;t be shown here. Please tell the programme team the name of this {readingType}: {title}.</p>
+    </div>;
+  }
 
   if (status === 'loading') {
     return <div className="material-status" role="status"><strong>Loading {readingType}</strong><p>Fetching the Notion page…</p></div>;
@@ -115,7 +123,7 @@ function NotionReaderContent({
             Retry {readingType}
           </button>
           {notionUrl && (
-            <a className="student-button student-button-secondary" href={notionUrl} target="_blank" rel="noreferrer">
+            <a className="student-button student-button-secondary" href={links?.page ?? notionUrl} target="_blank" rel="noreferrer">
               Open in Notion
             </a>
           )}

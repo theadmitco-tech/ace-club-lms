@@ -1,9 +1,9 @@
 import { isV2LearningEnabled } from '@/lib/server/v2LearningFeature';
 import { isV2MeetingBatchId } from '@/lib/v2Meetings';
 import { NextRequest, NextResponse } from 'next/server';
-import { NotionAPI } from 'notion-client';
+import { loadPublicNotionPage, notionFailureStatus } from '@/lib/server/notionPages';
 import { getMyV2PublishedCourse } from '@/lib/server/v2StudentDelivery';
-import { hasV2ReadingContent, v2ReadingPageId } from '@/lib/v2ReadingPreview';
+import { v2ReadingPageId } from '@/lib/v2ReadingPreview';
 
 export const dynamic = 'force-dynamic';
 const headers = {'Cache-Control':'private, no-store','Vary':'Cookie'};
@@ -20,8 +20,6 @@ export async function GET(request: NextRequest) {
     .some((item) => v2ReadingPageId(item.url) === pageId));
   if (!allowed) return NextResponse.json({error:'Reading unavailable'},{status:404,headers});
   try {
-    const recordMap = await new NotionAPI({ofetchOptions:{timeout:10000,retry:0}}).getPage(pageId,{fetchRelationPages:false,throwOnCollectionErrors:true});
-    if (!hasV2ReadingContent(recordMap,pageId)) return NextResponse.json({error:'Reading is empty or unavailable'},{status:422,headers});
-    return NextResponse.json(recordMap,{headers});
-  } catch { return NextResponse.json({error:'Reading could not be loaded'},{status:502,headers}); }
+    return NextResponse.json(await loadPublicNotionPage(pageId),{headers});
+  } catch (error) { return NextResponse.json({error:'Reading could not be loaded'},{status:notionFailureStatus(error),headers}); }
 }

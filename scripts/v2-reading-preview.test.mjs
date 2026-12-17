@@ -39,10 +39,15 @@ function harness() {
   const state = { template: true, batch: false, role: 'admin', calls: [], authCalls: 0, result: content(), fault: null };
   const api = load('src/app/api/admin/v2/reading-preview/route.ts', {
     'next/server': { NextResponse: { json: (body, options) => ({ body, ...options }) } },
-    'notion-client': { NotionAPI: class {
-      constructor(options) { state.calls.push(['client', options]); }
-      async getPage(...args) { state.calls.push(['page', ...args]); if (state.fault === 'provider') throw Error('private diagnostic'); return state.result; }
-    } },
+    // The real shared reader, with Notion itself replaced and no caching.
+    '@/lib/server/notionPages': load('src/lib/server/notionPages.ts', {
+      'server-only': {}, 'next/cache': { unstable_cache: fn => fn },
+      'notion-client': { NotionAPI: class {
+        constructor(options) { state.calls.push(['client', options]); }
+        async getPage(...args) { state.calls.push(['page', ...args]); if (state.fault === 'provider') throw Error('private diagnostic'); return state.result; }
+      } },
+      '@/lib/notionRecordMap': load('src/lib/notionRecordMap.ts'), '@/lib/v2ReadingPreview': helpers,
+    }),
     '@/lib/server/portalAuthorization': { getPortalIdentity: async () => {
       state.authCalls++; if (state.fault === 'auth') throw Error('private diagnostic');
       return state.role ? { id: 'synthetic', role: state.role } : null;
@@ -99,11 +104,11 @@ test('preview rejects duplicate parameters, extra identity/token/URL arguments a
 test('active Admin can preview from either enabled authoring surface without a write dependency', async () => {
   for (const template of [true, false]) {
     const h = harness(); h.state.template = template; h.state.batch = !template;
-    const response = await h.get(); assert.equal(response.status, 200); assert.equal(response.body, h.state.result);
+    const response = await h.get(); assert.equal(response.status, 200); assert.deepEqual(JSON.parse(JSON.stringify(response.body)), h.state.result);
     assert.equal(response.headers['Cache-Control'], 'private, no-store'); assert.equal(response.headers.Vary, 'Cookie');
     assert.deepEqual(JSON.parse(JSON.stringify(h.state.calls)), [
-      ['client', { ofetchOptions: { timeout: 10000, retry: 0 } }],
-      ['page', pageId, { fetchRelationPages: false, throwOnCollectionErrors: true }],
+      ['client', { ofetchOptions: { timeout: 10000, retry: 1, headers: { 'user-agent': 'Mozilla/5.0 (compatible; AceClubReader/1.0)' } } }],
+      ['page', pageId, { fetchRelationPages: false, throwOnCollectionErrors: false }],
     ]);
     await h.get(); assert.equal(h.state.authCalls, 2); assert.equal(h.state.calls.length, 4);
   }

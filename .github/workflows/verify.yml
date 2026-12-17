@@ -65,7 +65,7 @@ jobs:
       - run: npm run test:v2:phase4
       - run: npm run test:v2:phase5
       - run: npm run test:v2:phase6
-      - run: node --test scripts/admin-student-access.test.mjs scripts/admin-resource-order.test.mjs scripts/admin-resource-rows.test.mjs scripts/auth-session-refresh.test.mjs scripts/v2-study-plan.test.mjs scripts/v2-study-plan-database.test.mjs scripts/v2-help.test.mjs scripts/mock-logs.test.mjs scripts/mock-logs-database.test.mjs scripts/v2-help-content-database.test.mjs scripts/v2-verbal-timetable-alignment.test.mjs scripts/v2-sku-portal-database.test.mjs
+      - run: node --test scripts/admin-student-access.test.mjs scripts/admin-resource-order.test.mjs scripts/admin-resource-rows.test.mjs scripts/auth-session-refresh.test.mjs scripts/v2-study-plan.test.mjs scripts/v2-study-plan-database.test.mjs scripts/v2-help.test.mjs scripts/mock-logs.test.mjs scripts/mock-logs-database.test.mjs scripts/v2-help-content-database.test.mjs scripts/v2-verbal-timetable-alignment.test.mjs scripts/v2-sku-portal-database.test.mjs scripts/notion-record-map.test.mjs
       - run: node --test scripts/course-readmes.test.mjs scripts/session-deletion.test.mjs scripts/admin-session-actions.test.mjs scripts/session-order.test.mjs
       - run: npm run test:v2:phase7
       - name: Rehearse synthetic database recovery
