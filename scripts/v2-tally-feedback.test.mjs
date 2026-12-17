@@ -20,7 +20,8 @@ const now = Date.parse('2026-11-25T10:00:00Z');
 
 test('Tally is used only with a valid form, webhook secret and link secret', () => {
   assert.deepEqual({ ...config }, { formId: 'wAbc12', signingSecret: env.V2_TALLY_SIGNING_SECRET, linkSecret: env.V2_FEEDBACK_LINK_SECRET });
-  for (const change of [{ V2_TALLY_FEEDBACK_FORM_ID: '' }, { V2_TALLY_FEEDBACK_FORM_ID: 'bad/id' }, { V2_TALLY_SIGNING_SECRET: 'short' }, { V2_FEEDBACK_LINK_SECRET: 'too-short' }])
+  assert.equal(tally.tallyFeedbackConfig({ ...env, V2_TALLY_FEEDBACK_FORM_ID: '' }).formId, 'bZ7RWo');
+  for (const change of [{ V2_TALLY_FEEDBACK_FORM_ID: 'bad/id' }, { V2_TALLY_SIGNING_SECRET: 'short' }, { V2_FEEDBACK_LINK_SECRET: 'too-short' }])
     assert.equal(tally.tallyFeedbackConfig({ ...env, ...change }), null);
 });
 

@@ -12,9 +12,12 @@ export type TallyFeedbackConfig = { formId: string; signingSecret: string; linkS
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LINK_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
 
-/** Tally is used only when its form, webhook secret and link secret are all configured; otherwise the in-app form remains. */
+/** The programme's class feedback form, used unless V2_TALLY_FEEDBACK_FORM_ID names another. */
+export const DEFAULT_TALLY_FEEDBACK_FORM_ID = 'bZ7RWo';
+
+/** Tally is used only when its webhook secret and link secret are configured; otherwise the in-app form remains. */
 export function tallyFeedbackConfig(env: Env = process.env): TallyFeedbackConfig | null {
-  const formId = env.V2_TALLY_FEEDBACK_FORM_ID?.trim(), signingSecret = env.V2_TALLY_SIGNING_SECRET?.trim(), linkSecret = env.V2_FEEDBACK_LINK_SECRET?.trim();
+  const formId = env.V2_TALLY_FEEDBACK_FORM_ID?.trim() || DEFAULT_TALLY_FEEDBACK_FORM_ID, signingSecret = env.V2_TALLY_SIGNING_SECRET?.trim(), linkSecret = env.V2_FEEDBACK_LINK_SECRET?.trim();
   if (!formId || !/^[A-Za-z0-9]{3,20}$/.test(formId) || !signingSecret || signingSecret.length < 16 || !linkSecret || linkSecret.length < 32) return null;
   return { formId, signingSecret, linkSecret };
 }
