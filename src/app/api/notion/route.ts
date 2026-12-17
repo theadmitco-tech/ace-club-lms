@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { NotionAPI } from 'notion-client';
+import { loadPublicNotionPage, notionFailureStatus } from '@/lib/server/notionPages';
 import { extractNotionPageId } from '@/lib/notion';
 import { createClient } from '@/utils/supabase/server';
-
-const notion = new NotionAPI();
 
 export async function GET(req: NextRequest) {
   const searchParams = req.nextUrl.searchParams;
@@ -64,11 +62,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Material not found' }, { status: 404 });
     }
 
-    const recordMap = await notion.getPage(pageId);
-    
-    if (!recordMap) {
-      return NextResponse.json({ error: 'Failed to fetch Notion page' }, { status: 404 });
-    }
+    let recordMap;
+    try { recordMap = await loadPublicNotionPage(pageId); }
+    catch (error) { return NextResponse.json({ error: 'The reading could not be loaded' }, { status: notionFailureStatus(error) }); }
 
     return NextResponse.json(recordMap);
   } catch (error) {

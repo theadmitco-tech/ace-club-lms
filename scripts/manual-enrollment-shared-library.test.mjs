@@ -91,17 +91,19 @@ test('verified checkout retains paid access and rejects a second live batch befo
   const f = preparePhase3Database(db);
   // Every later migration in name order, which is the order Production receives them.
   applyLatestMigrations(db);
-  const library = f.batch('quant'), a = f.batch('quant', true), b = f.batch('verbal', true);
-  [library, a, b].forEach(batch => f.publish(batch));
-  db.query(as(f.admin, `select public.set_v2_library_source('quant','${library.id}')`));
+  const library = f.batch('quant'), verbal = f.batch('verbal'), di = f.batch('di'), a = f.batch('quant', true), b = f.batch('full_course', true);
+  [library, verbal, di, a, b].forEach(batch => f.publish(batch));
+  for (const [section, batch] of [['quant', library], ['verbal', verbal], ['di', di]]) db.query(as(f.admin, `select public.set_v2_library_source('${section}','${batch.id}')`));
   const s = randomUUID(); db.query(`insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data) values('${s}','paid@example.invalid',now(),'{"provider":"google"}')`);
   const id = randomUUID(), order = 'order_' + id.replaceAll('-', ''), pay = 'pay_' + id.replaceAll('-', '');
-  db.query(as(s, `select public.prepare_v2_checkout('${id}',array['quant_crash'],array['${a.id}']::uuid[],array['${a.id}']::uuid[],'Paid Student','+919000000000',false)`));
+  // Recorded subjects take no batch or live seat; they open through the shared library.
+  db.query(as(s, `select public.prepare_v2_checkout('${id}',array['quant_crash'],'{}'::uuid[],'{}'::uuid[],'Paid Student','+919000000000',false)`));
   db.query(as(null, `select public.claim_v2_checkout_order('${id}');select public.attach_v2_checkout_order('${id}','${order}')`, 'service_role'));
   const receipt = JSON.parse(db.query(as(null, `select public.fulfill_v2_checkout('${id}','${order}','${pay}',1000000,'INR')`, 'service_role')));
   assert.equal(receipt.state, 'fulfilled');
   assert.equal(db.query(as(s, "select public.can_access_v2_product('quant_crash','quant')")), 't');
-  assert.equal(JSON.parse(db.query(as(s, `select public.get_my_v2_published_course('${a.id}')`))).sessions[0].key, library.sessionKey);
-  db.rejects(as(s, `select public.prepare_v2_checkout('${randomUUID()}',array['verbal_crash'],array['${b.id}']::uuid[],array['${b.id}']::uuid[],'Paid Student','+919000000000',false)`), /active live batch/);
+  assert.equal(JSON.parse(db.query(as(s, `select public.get_my_v2_published_course('${library.id}')`))).sessions[0].key, library.sessionKey);
+  db.query(as(f.admin, `select public.set_v2_batch_enrollment('${a.id}','${s}',true,0)`));
+  db.rejects(as(s, `select public.prepare_v2_checkout('${randomUUID()}',array['full_batch'],array['${b.id}']::uuid[],array['${b.id}']::uuid[],'Paid Student','+919000000000',false)`), /active live batch/);
   assert.equal(db.query('select count(*) from public.v2_manual_access'), '0');
 }));

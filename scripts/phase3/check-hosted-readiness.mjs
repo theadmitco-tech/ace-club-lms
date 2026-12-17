@@ -47,7 +47,7 @@ export async function checkHostedReadiness(origin, fetcher = fetch) {
           const text = await boundedText(response);
           const protection = /Authentication Required|Log in to Vercel|Request Access|Request Sent/i.test(text);
           pass = !protection && (route !== '/courses/v2/checkout'
-            || text.includes('Choose your course. Start learning.') && text.includes('Test checkout') && text.includes('Continue with Google'));
+            || text.includes('Choose your programme first') && text.includes('Test checkout') && text.includes('Continue with Google'));
           observation = pass ? 'Expected public page responded.' : 'Hosting protection or the expected checkout page could not be excluded.';
         } else observation = 'Expected HTML page was not returned.';
       }

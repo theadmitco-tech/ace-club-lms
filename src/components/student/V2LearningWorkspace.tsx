@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { V2_CLASS_FEEDBACK_URL } from '@/lib/v2ClassFeedback';
 import { googleCalendarLink, siteLink } from '@/lib/calendarLink';
+import { FeedbackTip } from './FeedbackTip';
 import { courseReadmePosition, withCourseReadmes, pinCourseReadmes } from '@/lib/v2CourseReadmes';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -74,10 +74,8 @@ export type V2OtherSubject = { section: 'quant' | 'verbal' | 'di'; href: string 
  * `navigation="header"`: the student header drives the subject and view through the URL, so the
  * in-page tabs and subject switch are hidden. `inline` keeps them (Admin preview, fixtures).
  */
-export function V2LearningWorkspace({ course, learning: received, initialView = 'recordings', placements = [], preview = false, otherSubjects = [], navigation = 'inline', initialSubject, initialSession, feedbackFormUrls, liveSchedule }: { course: V2PublishedCourse; learning: V2LearningState; initialView?: 'recordings' | 'live'; placements?: ContentPlacementView[]; preview?: boolean; otherSubjects?: V2OtherSubject[]; navigation?: 'inline' | 'header'; initialSubject?: string; initialSession?: string; feedbackFormUrls?: Record<string, string>; liveSchedule?: V2ScheduledClass[] | null }) {
+export function V2LearningWorkspace({ course, learning, initialView = 'recordings', placements = [], preview = false, otherSubjects = [], navigation = 'inline', initialSubject, initialSession, feedbackFormUrls, liveSchedule }: { course: V2PublishedCourse; learning: V2LearningState; initialView?: 'recordings' | 'live'; placements?: ContentPlacementView[]; preview?: boolean; otherSubjects?: V2OtherSubject[]; navigation?: 'inline' | 'header'; initialSubject?: string; initialSession?: string; feedbackFormUrls?: Record<string, string>; liveSchedule?: V2ScheduledClass[] | null }) {
   const headerNavigation = navigation === 'header' && !preview;
-  // Class feedback is an optional Tally form now: nothing is owed and no session is locked.
-  const learning: V2LearningState = { ...received, obligations: [], sessions: received.sessions.map(session => ({ ...session, locked: false })) };
   const router = useRouter();
   // The fixed reading pages before and after the course appear only once they have something to read.
   const courseSessions = (course.productCode === 'full_course' ? course.sessions : withCourseReadmes(course.batchId, course.productCode, course.sessions))
@@ -169,6 +167,7 @@ export function V2LearningWorkspace({ course, learning: received, initialView = 
     </div></div>}
     {preview && <p className={styles.notice}>Read-only Student preview. No progress, feedback or attendance is recorded.</p>}
     {message && <p role="status" className={styles.notice}>{message}</p>}
+    {headerNavigation && !learning.obligations.length && <FeedbackTip />}
     {!preview && tab === 'recordings' && !lockedSubject && !obligation && subjectDue.length > 0 && <section className={styles.gate} aria-labelledby="feedback-due-heading">
       <span className={styles.gateIcon} aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg></span>
       <div className={styles.gateBody}>
@@ -191,8 +190,8 @@ export function V2LearningWorkspace({ course, learning: received, initialView = 
           : <button key={item.section} type="button" className={styles.lockedSubject} aria-pressed={lockedSubject === item.section} aria-label={`${sectionName(item.section)}, not in your package`} onClick={() => setLockedSubject(item.section)}><span aria-hidden="true">🔒</span>{sectionName(item.section)}</button>)}</div>}
       {lockedSubject ? <section className={styles.upsell} aria-labelledby="locked-subject-heading"><span className={styles.gateIcon} aria-hidden="true">🔒</span><div>
         <h2 id="locked-subject-heading">{sectionName(lockedSubject)} isn’t in your package yet</h2>
-        <p>Add it to get every {sectionName(lockedSubject)} session, recording and worksheet. You pay only the price difference, and your access end date stays the same.</p>
-        <div className={styles.row}><Link className={styles.primary} href="/account/access/upgrade" prefetch={false}>See upgrade options</Link>{headerNavigation ? <Link className={styles.secondary} href={`?subject=${subject}`}>Back to {sectionName(subject)}</Link> : <button type="button" className={styles.secondary} onClick={() => setLockedSubject(null)}>Back to {sectionName(subject)}</button>}</div>
+        <p>Add it to get every {sectionName(lockedSubject)} session, recording and worksheet. You pay for the new subject only, and your portal access renews for three months.</p>
+        <div className={styles.row}><Link className={styles.primary} href={`/courses/v2?add=${lockedSubject}`} prefetch={false}>Add {sectionName(lockedSubject)}</Link>{headerNavigation ? <Link className={styles.secondary} href={`?subject=${subject}`}>Back to {sectionName(subject)}</Link> : <button type="button" className={styles.secondary} onClick={() => setLockedSubject(null)}>Back to {sectionName(subject)}</button>}</div>
       </div></section> : <>
       <div className={styles.layout} data-outline={outlineOpen ? 'open' : 'closed'}>
         <aside className={styles.outline} aria-label="Course outline">
@@ -261,7 +260,6 @@ function LiveRow({ event, learning, batchId, now, onFeedback, onMaterials, hasMa
       {!event.completedAt && !locked && <Link className={joinable ? styles.primary : styles.secondary} href={`/schedule/v2/${batchId}/live/${event.key}`} prefetch={false}>{joinable ? 'Join class' : 'Class details'}</Link>}
       {due && <button className={styles.primary} type="button" onClick={() => onFeedback(due)}>Give feedback or report a missed class</button>}
       {calendar && <a className={styles.calendarLink} href={calendar} target="_blank" rel="noreferrer">Add to calendar <span aria-hidden="true">↗</span></a>}
-      {event.completedAt && <a className={styles.calendarLink} href={V2_CLASS_FEEDBACK_URL} target="_blank" rel="noreferrer">Give class feedback <span aria-hidden="true">↗</span></a>}
       {event.sessionKey && !locked && hasMaterials(event.sessionKey) && <button className={styles.secondary} type="button" onClick={() => onMaterials(event.sessionKey!)}>Session materials</button>}
     </div>
   </li>;

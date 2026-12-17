@@ -74,7 +74,9 @@ test('Notion delivery rejects an unrelated reading before external fetch and dis
   const pageId='a'.repeat(32),requested=new URL(`https://example.test/api/v2/course-reading?batchId=${batchId}&pageId=${pageId}`);
   let current=course,fetched=0,validContent=true;
   const api=load('src/app/api/v2/course-reading/route.ts',{'next/server':{NextResponse:{json:(body,options)=>({body,...options})}},
-    'notion-client':{NotionAPI:class {async getPage(){fetched++;return {};}}},
+    '@/lib/server/notionPages':load('src/lib/server/notionPages.ts',{'server-only':{},'next/cache':{unstable_cache:fn=>fn},
+      'notion-client':{NotionAPI:class {async getPage(){fetched++;return {};}}},'@/lib/notionRecordMap':load('src/lib/notionRecordMap.ts'),
+      '@/lib/v2ReadingPreview':{hasV2ReadingContent:()=>validContent}}),
     '@/lib/server/v2LearningFeature':{isV2LearningEnabled:()=>false},'@/lib/v2Meetings':meetings,
     '@/lib/server/v2StudentDelivery':{getMyV2PublishedCourse:async()=>current},
     '@/lib/v2ReadingPreview':{v2ReadingPageId:(url)=>url.endsWith(pageId)?pageId:null,hasV2ReadingContent:()=>validContent}});

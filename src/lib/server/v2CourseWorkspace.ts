@@ -21,6 +21,8 @@ export async function loadCourseCatalogue(): Promise<PricedCourse[] | null> {
 export type PurchaseHistoryItem = {
   id: string; studentName: string; accountActive: boolean; amount_paise: number;
   confirmed_at: string; expires_at: string; revoked_at: string | null; products: V2ProductCode[];
+  /** Bought under the portal rule: access follows the student's single portal end date, not this row's own date. */
+  portalManaged?: boolean;
 };
 export type PurchaseHistory = { status: 'ready'; items: PurchaseHistoryItem[]; hasMore: boolean; checkedAt: number }
   | { status: 'unavailable' };
@@ -38,7 +40,7 @@ export async function loadPurchaseHistory(audience: 'student' | 'admin', page: n
     const identity = await getPortalIdentity();
     if (!identity || identity.role !== audience) return { status: 'unavailable' };
     const supabase = await createClient();
-    let query = supabase.from('v2_purchases').select('id, student_id, amount_paise, currency, confirmed_at, expires_at, revoked_at, v2_product_grants(product_code), profiles!v2_purchases_student_id_fkey(full_name, is_active)');
+    let query = supabase.from('v2_purchases').select('id, student_id, amount_paise, currency, confirmed_at, expires_at, revoked_at, portal_managed, v2_product_grants(product_code), profiles!v2_purchases_student_id_fkey(full_name, is_active)');
     if (audience === 'student') query = query.eq('student_id', identity.id);
     const { data, error } = await query.order('confirmed_at', { ascending: false }).order('id', { ascending: false }).range((page - 1) * 25, page * 25);
     if (error || !Array.isArray(data) || data.length > 26) return { status: 'unavailable' };
@@ -47,13 +49,13 @@ export async function loadPurchaseHistory(audience: 'student' | 'admin', page: n
       if (!record(row) || !uuid(row.id) || !uuid(row.student_id) || (audience === 'student' && row.student_id !== identity.id)
         || !Number.isSafeInteger(row.amount_paise) || Number(row.amount_paise) <= 0 || row.currency !== 'INR'
         || !date(row.confirmed_at) || !date(row.expires_at) || Date.parse(row.expires_at) <= Date.parse(row.confirmed_at)
-        || !(row.revoked_at === null || date(row.revoked_at)) || !Array.isArray(row.v2_product_grants)
+        || !(row.revoked_at === null || date(row.revoked_at)) || typeof row.portal_managed !== 'boolean' || !Array.isArray(row.v2_product_grants)
         || !record(row.profiles) || typeof row.profiles.is_active !== 'boolean'
         || !(row.profiles.full_name === null || typeof row.profiles.full_name === 'string')) return { status: 'unavailable' };
       const products = row.v2_product_grants.map((grant: unknown) => record(grant) ? grant.product_code : null);
       if (!isV2ProductSelection(products)) return { status: 'unavailable' };
       items.push({ id: row.id, studentName: row.profiles.full_name?.trim() || 'Student', accountActive: row.profiles.is_active,
-        amount_paise: Number(row.amount_paise), confirmed_at: row.confirmed_at, expires_at: row.expires_at, revoked_at: row.revoked_at, products });
+        amount_paise: Number(row.amount_paise), confirmed_at: row.confirmed_at, expires_at: row.expires_at, revoked_at: row.revoked_at, portalManaged: row.portal_managed, products });
     }
     return { status: 'ready', items: items.slice(0, 25), hasMore: items.length > 25, checkedAt: Date.now() };
   } catch { return { status: 'unavailable' }; }

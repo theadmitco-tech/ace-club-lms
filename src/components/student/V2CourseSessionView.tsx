@@ -1,7 +1,7 @@
 'use client';
 
 import { courseReadmePosition } from '@/lib/v2CourseReadmes';
-import { V2_CLASS_FEEDBACK_URL } from '@/lib/v2ClassFeedback';
+import dynamic from 'next/dynamic';
 import { Component, Fragment, useEffect, useId, useState, type ReactNode } from 'react';
 import { v2NotionPublicLinks, v2ReadingPageId } from '@/lib/v2ReadingPreview';
 import { v2ReadingEmbed } from '@/lib/v2ReadingEmbed';
@@ -13,6 +13,10 @@ import type { ContentPlacementView, ContentPlacement } from '@/lib/v2ContentPubl
 import type { V2ResourceLearning } from './V2LearningWorkspace';
 import { V2RecordingPlayer, v2RecordingSource } from './V2RecordingPlayer';
 import '@/app/session/[id]/material/[materialId]/material.css';
+
+const NotionReader = dynamic(() => import('./NotionReader').then((module) => module.NotionReader), {
+  loading: () => <p role="status">Loading the reading…</p>,
+});
 
 class ContentBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -36,7 +40,7 @@ function useSingleOpen() {
   return [open, setOpen] as const;
 }
 
-export function SessionResource({ item, kind, mode, sessionKey, batchId, learning }: {
+export function SessionResource({ item, kind, mode, readingEndpoint, sessionKey, batchId, learning }: {
   item: V2SessionContentItem; kind: V2SessionContentKind; mode: 'admin-preview' | 'student'; readingEndpoint?: string;
   sessionKey: string; batchId?: string; learning?: V2ResourceLearning;
 }) {
@@ -49,9 +53,9 @@ export function SessionResource({ item, kind, mode, sessionKey, batchId, learnin
   const nativeRecording = kind === 'recordings' && source && v2RecordingSource(source).kind === 'native';
   const read = !!learning?.progress.some(p => p.itemKey === item.key && p.status === 'read');
   const opened = !!learning?.progress.some(p => p.itemKey === item.key);
-  // Notion blocks its pages inside other sites' frames in many browsers, so a Notion reading opens its public page in a new tab.
+  // Notion readings are shown on this site from their published content; the new-tab link opens the public Notion page.
   const notionPage = reading && pageId ? v2NotionPublicLinks(item.url)?.page ?? null : null;
-  const playable = (reading && !notionPage) || recording || nativeRecording || (learning && learning.feedbackTracking !== false && kind === 'recordings');
+  const playable = reading || recording || nativeRecording || (learning && learning.feedbackTracking !== false && kind === 'recordings');
   const markOpened = () => { if (learning && kind === 'preSessionReads') void learning.onProgress(item.key, 'opened'); };
   const icon = kind === 'recordings' ? <path d="m10 8 6 4-6 4z M3 5h18v14H3z" /> : kind === 'materials' && !reading ? <path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7" /> : <path d="M3 5h6a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2.5H3z M21 5h-6a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2.5H21z" />;
   return <div className={styles.resource} data-open={open || undefined} data-read={read || undefined}>
@@ -62,16 +66,17 @@ export function SessionResource({ item, kind, mode, sessionKey, batchId, learnin
         {learning && kind === 'preSessionReads' && (read || opened) && <small className={styles.progress} data-read={read || undefined}>{read ? '✓ Read' : 'Opened'}</small>}
       </div>
       {source && <div className={styles.actions}>
-        {notionPage ? <a className={styles.primaryAction} href={notionPage} onClick={markOpened} target="_blank" rel="noreferrer" aria-label={`Read ${item.title || 'reading'} in a new tab`}>Read <span aria-hidden="true">↗</span></a>
-          : playable ? <button type="button" className={styles.primaryAction} aria-expanded={open} onClick={() => { setOpen(!open); if (!open) markOpened(); }}>
+        {playable ? <button type="button" className={styles.primaryAction} aria-expanded={open} onClick={() => { setOpen(!open); if (!open) markOpened(); }}>
           {open ? 'Close resource' : reading ? 'Read here' : learning && v2RecordingSource(source).kind === 'external' ? 'Recording options' : 'Watch here'}
         </button> : <a className={styles.primaryAction} href={source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`}>{kind === 'materials' ? 'Open worksheet' : 'Open'} <span aria-hidden="true">↗</span></a>}
-        {playable && <a className={styles.newTab} onClick={markOpened} href={source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`} title="Open in a new tab"><span aria-hidden="true">↗</span></a>}
+        {playable && <a className={styles.newTab} onClick={markOpened} href={notionPage ?? source} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || 'resource'} in a new tab`} title="Open in a new tab"><span aria-hidden="true">↗</span></a>}
       </div>}
     </div>
     {!source ? <p role="alert">A valid resource source and authorized course context are required.</p> : <>
       {open && <div className={styles.expanded}><ContentBoundary key={`${source}:${mode}`}>
-        {reading ? <SourceReading source={source} title={item.title || 'Reading'} />
+        {reading ? pageId ? <div className="material-content"><NotionReader allowSourceEmbedFallback pageId={pageId} sourceUrl={source} title={item.title}
+          mode={mode} readingType={kind === 'materials' ? 'material' : kind === 'preSessionReads' ? 'pre-read' : 'post-read'} endpoint={readingEndpoint} /></div>
+          : <SourceReading source={source} title={item.title || 'Reading'} />
           : learning && learning.feedbackTracking !== false && batchId && kind === 'recordings' ? <V2RecordingPlayer url={source} title={item.title || 'Session recording'} batchId={batchId} sessionKey={sessionKey} recordingKey={item.key} publicationRevision={learning.publicationRevision} onFeedbackDue={learning.onFeedbackDue} /> : nativeRecording ? <video controls preload="metadata" src={source} aria-label={item.title || 'Session recording'} style={{maxWidth:'100%'}} /> : recording && <div className={styles.video}><iframe src={recording} title={item.title || 'Session recording'}
             allow="encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div>}
       </ContentBoundary></div>}
@@ -120,8 +125,7 @@ export function V2CourseSessionView({ session, mode, readingEndpoint, batchId, l
       <p className={styles.eyebrow}>{subjectLabel} · {readme ? mode === 'student' ? readme === 'before' ? 'Start here' : 'When you finish' : 'Course README' : 'Course session'}</p>
       <h3>{session.title || 'Untitled session'}</h3>
       {readme && mode === 'student' && <p className={styles.readmeIntro}>{readme === 'before' ? `A short read to set you up before your first ${subjectLabel} session.` : `Wrap-up reading for once you’ve finished the ${subjectLabel} sessions.`}</p>}
-      {!readme && session.section !== 'programme' && <a className={styles.feedbackLink} href={V2_CLASS_FEEDBACK_URL} target="_blank" rel="noreferrer">Give class feedback<span aria-hidden="true"> ↗</span></a>}
-      {mode === 'admin-preview' && <p className={styles.notice}>Student-view preview · Viewing does not record progress or attendance.</p>}
+      {mode === 'admin-preview' && <p className={styles.notice}>Student-view preview · Viewing does not record progress, feedback or attendance.</p>}
     </header>
     <ol className={styles.stages}>{v2SessionStages(session.key).map(({ kind, title, description }, _index, stages) => {
       const items = session.content[kind].filter(item => !outsideStage.has(item.key));

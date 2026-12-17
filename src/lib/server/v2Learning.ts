@@ -9,9 +9,7 @@ export async function getMyV2LearningState(batchId: unknown) {
   try {
     if (!isV2LearningEnabled() || !isV2MeetingBatchId(batchId) || (await getPortalIdentity())?.role !== 'student') return null;
     const { data, error } = await (await createClient()).rpc('get_my_v2_learning_state', { p_batch_id: batchId });
-    // Class feedback moved to an optional Tally form: nothing is owed and no session is locked.
-    return !error && isV2LearningState(data) && data.batchId === batchId
-      ? { ...data, obligations: [], sessions: data.sessions.map(session => ({ ...session, locked: false })) } : null;
+    return !error && isV2LearningState(data) && data.batchId === batchId ? data : null;
   } catch { return null; }
 }
 export async function markV2LearningProgress(input: unknown) {

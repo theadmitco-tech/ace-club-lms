@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return reply({ error: 'Invalid checkout.' }, { status: 400 });
     const body = parsed as Record<string, unknown>;
     if (!checkoutUuid(body.id)) return reply({ error: 'Invalid checkout.' }, { status: 400 });
-    if (typeof body.action !== 'string' || !['prepare', 'resume', 'verify', 'reconcile', 'admin-reconcile', 'admin-recover'].includes(body.action)) return reply({ error: 'Unknown checkout action.' }, { status: 400 });
+    if (typeof body.action !== 'string' || !['prepare', 'renew', 'resume', 'verify', 'reconcile', 'admin-reconcile', 'admin-recover'].includes(body.action)) return reply({ error: 'Unknown checkout action.' }, { status: 400 });
     const client = await createClient();
     const { data: { user }, error } = await client.auth.getUser();
     if (error || !user || !user.email_confirmed_at || (body.action !== 'admin-reconcile' && body.action !== 'admin-recover' && user.app_metadata.provider !== 'google')) return reply({ error: 'Verified Google sign-in required.' }, { status: 401 });
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       const { data: profile } = await client.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
       if (profile?.role !== 'admin' || !profile.is_active) return reply({ error: 'Admin access required.' }, { status: 403 });
     }
-    if ((body.action === 'prepare' || body.action === 'resume') && !isV2NewCheckoutOpen()) return reply({ error: 'New registrations are paused. Payments already made are still being confirmed; check your checkout history.' }, { status: 503 });
+    if ((body.action === 'prepare' || body.action === 'renew' || body.action === 'resume') && !isV2NewCheckoutOpen()) return reply({ error: 'New registrations are paused. Payments already made are still being confirmed; check your checkout history.' }, { status: 503 });
     if (!await consumeV2PaymentRequest(user.id)) return reply({ error: 'Too many payment checks. Wait a minute and try again; no new payment is needed.' }, { status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
     if (body.action === 'prepare') {
       if (!isV2ProductSelection(body.products) || !Array.isArray(body.batchIds) || !body.batchIds.every(checkoutUuid)
@@ -38,8 +38,15 @@ export async function POST(request: Request) {
       paymentConfiguration(process.env);
       const prepared = await client.rpc('prepare_v2_checkout', { p_id: body.id, p_products: body.products, p_batch_ids: body.batchIds,
         p_live_ids: body.liveIds, p_name: body.name, p_whatsapp: body.whatsapp, p_upgrade: body.upgrade });
-      if (prepared.error) return reply({ error: 'Checkout could not be prepared. Check eligibility, live availability and any unfinished checkout.' }, { status: 409 });
+      if (prepared.error) return reply({ error: 'Checkout could not be prepared. Check that you don’t already have these subjects, that the live batch still has seats, and that there’s no unfinished checkout.' }, { status: 409 });
       return reply(await startProviderOrder(body.id, user.id), { headers: { 'Cache-Control': 'no-store' } });
+    }
+    if (body.action === 'renew') {
+      if (typeof body.name !== 'string' || typeof body.whatsapp !== 'string' || body.acceptTerms !== true) return reply({ error: 'Review your renewal details.' }, { status: 400 });
+      paymentConfiguration(process.env);
+      const prepared = await client.rpc('prepare_v2_renewal', { p_id: body.id, p_name: body.name, p_whatsapp: body.whatsapp });
+      if (prepared.error) return reply({ error: 'Renewal could not be started. It opens after your portal access ends; also check for an unfinished checkout.' }, { status: 409 });
+      return reply(await startProviderOrder(body.id, user.id));
     }
     const intent = await serviceRpc('read_v2_checkout_service', { p_id: body.id });
     if (!intent) return reply({ error: 'Checkout unavailable.' }, { status: 404 });

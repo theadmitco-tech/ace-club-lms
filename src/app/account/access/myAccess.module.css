@@ -33,3 +33,4 @@ a.secondary:hover { background: #f1f6f3; }
 .empty { display: grid; gap: 8px; padding: 18px 20px; border: 1px solid #e3e9e5; border-radius: 14px; background: #fff; }
 .empty h3 { margin: 0; font-size: 17px; }
 .empty p { margin: 0; font-size: 14px; color: #4d6157; }
+.noticeActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
