@@ -7,6 +7,7 @@ import {preparePhase3Database,as,literal,json} from './helpers/v2-phase3-fixture
 // Same synthetic checkout helpers as v2-checkout-database.test.mjs, on the full migration chain.
 function setup(db){
  const f=preparePhase3Database(db);applyLatestMigrations(db);
+ for(const section of ['quant','verbal','di']){const library=f.batch(section);f.publish(library);db.query(as(f.admin,`select public.set_v2_library_source('${section}','${library.id}')`));}
  const student=(active=false,google=true)=>{const id=randomUUID();db.query(`insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data) values('${id}','${id}@example.invalid',now(),${json({provider:google?'google':'email'})})`);if(active)db.query(`update public.profiles set is_active=true where id='${id}'`);return id;};
  const prepareSQL=(s,batches,live=[],upgrade=false,id=randomUUID())=>as(s,`select public.prepare_v2_checkout('${id}',array[${batches.map(b=>literal(b.product==='full_course'?'full_batch':b.product+'_crash')).join(',')}],array[${batches.map(b=>literal(b.id)).join(',')}]::uuid[],array[${live.map(b=>literal(b.id)).join(',')}]::uuid[],'QA Student','+919000000000',${upgrade})`);
  const prepare=(...args)=>JSON.parse(db.query(prepareSQL(...args)));
@@ -38,7 +39,8 @@ test('Admins set each batch\'s live seats; checkout, payment and Admin seats all
  assert.equal(availability().find(a=>a.batchId===b.id).placesRemaining,0);
 
  const waiting=students[results.findIndex(r=>r.status==='rejected')];
- const recording=f.prepare(waiting,[b]);f.attach(recording.id);assert.equal(f.capture(recording).state,'fulfilled');
+ // Course access without a seat (an Admin enrollment), then the Admin seat path respects the limit.
+ db.query(as(f.admin,`select public.grant_v2_manual_enrollment('${randomUUID()}','${waiting}','full_batch','${b.id}',false,'Seat limit check')`));
  db.rejects(as(f.admin,`select public.set_v2_live_registration('${b.id}','${waiting}',true,0)`),/Live batch is full/);
  db.rejects(setLimit(b,2),/3 live seats are already taken/);
  assert.deepEqual(JSON.parse(db.query(setLimit(b,4))),{limit:4,taken:3});

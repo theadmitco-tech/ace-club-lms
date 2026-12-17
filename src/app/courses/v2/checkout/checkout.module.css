@@ -7,3 +7,7 @@
 .batch { border-top:1px solid #dce3dc; padding-top:18px; }
 .grid :where(input,select,button):focus-visible { outline:3px solid #366fb1; outline-offset:3px; }
 @media(max-width:850px) { .grid { grid-template-columns:minmax(0,1fr); gap:0; } }
+.selection { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0; font-size:17px; }
+.selection span { font-weight:700; font-variant-numeric:tabular-nums; }
+.batch small { color:#58685f; }
+.total { margin:0; }

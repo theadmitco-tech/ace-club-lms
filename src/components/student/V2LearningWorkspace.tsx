@@ -190,8 +190,8 @@ export function V2LearningWorkspace({ course, learning, initialView = 'recording
           : <button key={item.section} type="button" className={styles.lockedSubject} aria-pressed={lockedSubject === item.section} aria-label={`${sectionName(item.section)}, not in your package`} onClick={() => setLockedSubject(item.section)}><span aria-hidden="true">🔒</span>{sectionName(item.section)}</button>)}</div>}
       {lockedSubject ? <section className={styles.upsell} aria-labelledby="locked-subject-heading"><span className={styles.gateIcon} aria-hidden="true">🔒</span><div>
         <h2 id="locked-subject-heading">{sectionName(lockedSubject)} isn’t in your package yet</h2>
-        <p>Add it to get every {sectionName(lockedSubject)} session, recording and worksheet. You pay only the price difference, and your access end date stays the same.</p>
-        <div className={styles.row}><Link className={styles.primary} href="/account/access/upgrade" prefetch={false}>See upgrade options</Link>{headerNavigation ? <Link className={styles.secondary} href={`?subject=${subject}`}>Back to {sectionName(subject)}</Link> : <button type="button" className={styles.secondary} onClick={() => setLockedSubject(null)}>Back to {sectionName(subject)}</button>}</div>
+        <p>Add it to get every {sectionName(lockedSubject)} session, recording and worksheet. You pay for the new subject only, and your portal access renews for three months.</p>
+        <div className={styles.row}><Link className={styles.primary} href={`/courses/v2?add=${lockedSubject}`} prefetch={false}>Add {sectionName(lockedSubject)}</Link>{headerNavigation ? <Link className={styles.secondary} href={`?subject=${subject}`}>Back to {sectionName(subject)}</Link> : <button type="button" className={styles.secondary} onClick={() => setLockedSubject(null)}>Back to {sectionName(subject)}</button>}</div>
       </div></section> : <>
       <div className={styles.layout} data-outline={outlineOpen ? 'open' : 'closed'}>
         <aside className={styles.outline} aria-label="Course outline">

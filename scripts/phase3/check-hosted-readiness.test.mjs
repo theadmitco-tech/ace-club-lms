@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { previewOrigin, checkHostedReadiness } from './check-hosted-readiness.mjs';
 const origin = 'https://ace-club-synthetic-preview.vercel.app';
-const html = '<h1>Choose your course. Start learning.</h1><p>Test checkout</p><button>Continue with Google</button>';
+const html = '<h2>Choose your programme first</h2><p>Test checkout</p><button>Continue with Google</button>';
 function page(text = html) { return new Response(text, { headers: { 'content-type': 'text/html' } }); }
 test('readiness accepts only an explicit Preview-shaped origin without secret parameters', () => {
   assert.equal(previewOrigin(origin), origin);

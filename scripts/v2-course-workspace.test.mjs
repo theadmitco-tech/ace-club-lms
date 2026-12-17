@@ -13,7 +13,7 @@ const domain = load('src/lib/v2Products.ts');
 const presentation = load('src/lib/v2CoursePresentation.ts', { './v2Products': domain });
 const id = '10000000-0000-4000-8000-000000000001';
 const other = '10000000-0000-4000-8000-000000000002';
-const row = () => ({ id, student_id: id, amount_paise: 1000000, currency: 'INR', confirmed_at: '2026-10-01T00:00:00Z', expires_at: '2027-04-01T00:00:00Z', revoked_at: null, profiles: { full_name: 'Test Student', is_active: true }, v2_product_grants: [{ product_code: 'quant_crash' }] });
+const row = () => ({ id, student_id: id, amount_paise: 1000000, currency: 'INR', confirmed_at: '2026-10-01T00:00:00Z', expires_at: '2027-04-01T00:00:00Z', revoked_at: null, portal_managed: false, profiles: { full_name: 'Test Student', is_active: true }, v2_product_grants: [{ product_code: 'quant_crash' }] });
 function harness() {
   const state = { enabled: true, identity: { id, role: 'student' }, data: [row()], error: null, calls: [], products: [{ code: 'quant_crash', name: 'Quant', product_kind: 'crash_course', sections: ['quant'] }], quoteFails: false, listFails: false };
   const query = { select(value) { state.calls.push(['select', value]); return this; }, eq(...args) { state.calls.push(['eq', ...args]); return this; }, order(...args) { state.calls.push(['order', ...args]); return this; }, async range(...args) { state.calls.push(['range', ...args]); return { data: state.data, error: state.error }; } };

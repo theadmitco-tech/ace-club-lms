@@ -10,6 +10,7 @@ export type CheckoutSummary = {
   liveBatches: string[]; amountPaise: number; currency: string;
   state: 'prepared' | 'creating' | 'ready' | 'fulfilled' | 'review'; holdUntil: string;
   createdAt: string; confirmedAt: string | null; expiresAt: string | null; upgrade: boolean;
+  /** A portal renewal rather than a course purchase (no products). */ renewal?: boolean;
 };
 export type PurchasePackage = { id: string; products: V2ProductCode[]; expiresAt: string };
 export function checkoutPreviewEnabled(env: Record<string, string | undefined>): boolean {
