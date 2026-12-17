@@ -44,7 +44,7 @@ function harness() {
       'server-only': {}, 'next/cache': { unstable_cache: fn => fn },
       'notion-client': { NotionAPI: class {
         constructor(options) { state.calls.push(['client', options]); }
-        async getPage(...args) { state.calls.push(['page', ...args]); if (state.fault === 'provider') throw Error('private diagnostic'); return state.result; }
+        async getPage(...args) { state.calls.push(['page', ...args]); if (state.fault === 'provider') throw Error('private diagnostic'); if (state.fault === 'missing') throw Error(`Notion page not found "${args[0]}"`); return state.result; }
       } },
       '@/lib/notionRecordMap': load('src/lib/notionRecordMap.ts'), '@/lib/v2ReadingPreview': helpers,
     }),
@@ -121,6 +121,9 @@ test('empty content and provider/auth faults fail privately and can be retried',
     assert.equal(result.headers['Cache-Control'], 'private, no-store');
   }
   h.state.fault = null; h.state.result = content(); assert.equal((await h.get()).status, 200);
+});
+test('a page Notion does not return publicly is reported as not published, not as a Notion outage', async () => {
+  const h = harness(); h.state.fault = 'missing'; assert.equal((await h.get()).status, 422);
 });
 
  test('legacy Notion embed references expose only a candidate ID while keeping provider validation mandatory',()=>{
