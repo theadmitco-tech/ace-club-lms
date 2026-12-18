@@ -8,7 +8,11 @@ import { isV2LearningState, isV2ProgressInput, isV2FeedbackInput, isV2RecordingI
 export async function getMyV2LearningState(batchId: unknown) {
   try {
     if (!isV2LearningEnabled() || !isV2MeetingBatchId(batchId) || (await getPortalIdentity())?.role !== 'student') return null;
-    const { data, error } = await (await createClient()).rpc('get_my_v2_learning_state', { p_batch_id: batchId });
+    const client = await createClient();
+    // Live classes that have ended complete first, so the feedback they ask for shows on this visit.
+    // A failure here leaves completion to an Admin as before; it never blocks the course.
+    await client.rpc('complete_my_ended_v2_live_classes').then(() => undefined, () => undefined);
+    const { data, error } = await client.rpc('get_my_v2_learning_state', { p_batch_id: batchId });
     return !error && isV2LearningState(data) && data.batchId === batchId ? data : null;
   } catch { return null; }
 }

@@ -27,6 +27,9 @@ export async function readV2LiveOperations(batchId: unknown) {
   try {
     if (!isV2StudentScheduleEnabled() || !isV2MeetingBatchId(batchId) || (await getPortalIdentity())?.role !== 'admin') return null;
     const client = await createClient();
+    // Classes past their scheduled end complete first, so the list matches what students are asked.
+    // A failure here leaves the list as it was; it never blocks the page.
+    await client.rpc('complete_ended_v2_live_classes', { p_batch_id: batchId }).then(() => undefined, () => undefined);
     const [registrations, classes] = await Promise.all([
       client.rpc('list_v2_live_registration_options',{p_batch_id:batchId}),
       client.rpc('list_v2_live_class_status',{p_batch_id:batchId}),
