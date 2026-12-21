@@ -79,8 +79,9 @@ export default function LiveOperations({ batchId, registrations, classes, learni
     const canComplete = !learningEnabled || linked;
     return <div className={styles.completion}>
       {!canComplete && <span className={styles.badge} data-tone="warn">Link a session first</span>}
-      {canComplete && !ended && <span className={styles.badge}>Upcoming</span>}
-      <button type="button" className={ended && canComplete ? 'btn btn-primary' : styles.secondaryAction} disabled={locked || !canComplete} onClick={() => { setReview({ kind: 'completion', event }); setMessage(''); }}>Mark class complete</button>
+      {learningEnabled && linked && <span className={styles.badge} data-tone="ok">Completes automatically after it ends</span>}
+      {canComplete && !ended && !(learningEnabled && linked) && <span className={styles.badge}>Upcoming</span>}
+      <button type="button" className={ended && canComplete && !(learningEnabled && linked) ? 'btn btn-primary' : styles.secondaryAction} disabled={locked || !canComplete} onClick={() => { setReview({ kind: 'completion', event }); setMessage(''); }}>Mark class complete</button>
     </div>;
   }
 
@@ -104,7 +105,7 @@ export default function LiveOperations({ batchId, registrations, classes, learni
 
     {learningEnabled && publication && mappingsAvailable
       ? <LiveSessionMappings publication={publication} mappings={mappings} completedEventKeys={classes.filter(item => item.completedAt !== null).map(item => item.eventKey)}
-        heading="Classes" intro="After a class ends, check its feedback session and mark it complete. Registered students are then asked for feedback on that session."
+        heading="Classes" intro="Each class is linked to its course session when the batch is published, and completes on its own after it ends. Registered students are then asked for feedback on that session. A class can also be completed early."
         renderAction={completionAction} />
       : <section className={styles.panel} aria-labelledby="live-classes-heading">
         <div className={styles.panelHead}><h2 id="live-classes-heading">Classes</h2></div>

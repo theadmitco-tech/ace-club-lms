@@ -7,7 +7,7 @@ import styles from './batchWorkspace.module.css';
 
 type Step = { key: string; label: string; done: boolean; optional?: boolean; next: { title: string; detail: string; action: string; href?: string; onClick?: () => void } };
 
-/** Readiness in the approved order: schedule → private Meet links → publish → enroll → live seats. */
+/** Readiness in order: schedule → private Meet links → publish → students (enrolled with a live seat). */
 export function batchSteps(batch: V2BatchDraft, publication: V2Publication | undefined, roster: BatchRoster | undefined, onEditSchedule: () => void, onPublish: () => void): Step[] {
   const live = batch.events.filter(event => event.kind !== 'outline');
   const dated = live.filter(event => event.startsAt).length;
@@ -22,10 +22,10 @@ export function batchSteps(batch: V2BatchDraft, publication: V2Publication | und
       next: { title: 'Add Google Meet links', detail: linked === null ? 'Meeting links could not be loaded.' : `${linked} of ${live.length} ${live.length === 1 ? 'class has' : 'classes have'} a link. Only registered students can see them. You can publish without them and add links later.`, action: 'Add Meet links', href: `/admin/v2/batches/${batch.id}/meeting` } },
     { key: 'publish', label: 'Publish', done: current,
       next: { title: published ? 'Publish your changes' : 'Publish the schedule', detail: published ? 'Students still see the previous version until you publish the saved changes.' : 'The schedule stays private until you publish it. You will review everything first.', action: published ? 'Review changes' : 'Publish schedule', onClick: onPublish } },
-    { key: 'enroll', label: 'Students', done: !!roster?.enrolled,
-      next: { title: 'Enroll students', detail: `Add students who have active ${access} access. Enrolled students see this batch’s schedule.`, action: 'Enroll students', href: `/admin/v2/batches/${batch.id}/students` } },
-    { key: 'seats', label: 'Live seats', done: !!roster?.liveSeats,
-      next: { title: 'Register live attendees', detail: `Give a live seat to each enrolled student who will join the live classes; there is no limit. Attendance is optional; recordings stay available to everyone enrolled.`, action: 'Register attendees', href: `/admin/v2/batches/${batch.id}/live` } },
+    { key: 'students', label: 'Students', done: !!roster?.enrolled && !!roster?.liveSeats,
+      next: roster?.enrolled
+        ? { title: 'Give live seats', detail: 'Enrolled students without a live seat see the schedule but cannot join the classes. There is no seat limit.', action: 'Give live seats', href: `/admin/v2/batches/${batch.id}/students` }
+        : { title: 'Enroll students', detail: `Add students who have active ${access} access. Each gets a live seat at the same time, and recordings stay available to everyone enrolled.`, action: 'Enroll students', href: `/admin/v2/batches/${batch.id}/students` } },
   ];
 }
 
@@ -45,6 +45,6 @@ export default function BatchSetupSteps({ steps }: { steps: Step[] }) {
       <div><p className={styles.nextEyebrow}>Next step</p><h3>{next.next.title}</h3><p>{next.next.detail}</p></div>
       {next.next.href ? <Link className="btn btn-primary" href={next.next.href} prefetch={false}>{next.next.action}</Link>
         : <button type="button" className="btn btn-primary" onClick={next.next.onClick}>{next.next.action}</button>}
-    </div> : <p className={styles.readyNote}>Classes are scheduled and published, students are enrolled, and live seats are assigned. Changes to dates or links need another review before students see them.</p>}
+    </div> : <p className={styles.readyNote}>Classes are scheduled and published, and students are enrolled with live seats. Classes complete on their own after they end. Date changes need another review before students see them; Meet links reach students as soon as they are saved.</p>}
   </section>;
 }

@@ -13,7 +13,7 @@ import BatchDraftEditor from './BatchDraftEditor';
 import PublicationPanel from './PublicationPanel';
 
 /** Live seats when a batch has no Admin-set limit. Each batch's own limit comes with its roster. */
-export type BatchRoster = { enrolled: number | null; liveSeats: number | null; meetLinks?: string[] | null; completed?: string[] | null };
+export type BatchRoster = { enrolled: number | null; liveSeats: number | null; meetLinks?: string[] | null; completed?: string[] | null; linked?: string[] | null };
 type Props = { rosters?: Record<string, BatchRoster>; archives?: {batchId:string;revision:number;archived:boolean}[]|null; drafts: V2BatchDraft[]; templates: V2TemplateDraft[]; publications: V2Publication[]; ownerId: string; initialBatchId?: string; outlineOpen?: boolean; initialSessionKey?: string; reviewOpen?: boolean };
 type Task = 'schedule' | 'edit' | 'publish';
 function subjectLabel(batch: V2BatchDraft) {
@@ -27,13 +27,15 @@ function RosterSummary({ roster }: { roster?: BatchRoster }) {
     <span>{roster.liveSeats === null ? 'Live seats unavailable' : `${roster.liveSeats} ${roster.liveSeats === 1 ? 'live seat' : 'live seats'}`}</span>
   </p>;
 }
-/** Per-class readiness: a private Meet link and, once the class has ended, completion. */
+/** Per-class readiness: a private Meet link and, once the class has ended, completion. Classes linked to a session complete on their own. */
 function ClassStatus({ batchId, eventKey, title, startsAt, durationMinutes, published, roster, now }: { batchId: string; eventKey: string; title: string; startsAt: string | null; durationMinutes: number | null; published: boolean; roster?: BatchRoster; now: number }) {
   const ended = !!startsAt && Date.parse(startsAt) + (durationMinutes ?? 0) * 60000 < now;
   const completed = roster?.completed?.includes(eventKey);
   const linked = roster?.meetLinks?.includes(eventKey);
+  const automatic = published && !!roster?.linked?.includes(eventKey);
   return <div className={styles.classStatus}>
     {completed ? <span data-tone="ok">Completed</span>
+      : ended && automatic ? <span data-tone="muted">Completes automatically</span>
       : ended && published ? <Link className={styles.rowAction} data-primary href={`/admin/v2/batches/${batchId}/live`} prefetch={false} aria-label={`Mark complete: ${title}`}>Mark complete</Link>
       : ended ? <span data-tone="muted">Ended</span>
       : roster?.meetLinks && !linked ? <Link className={styles.rowAction} href={`/admin/v2/batches/${batchId}/meeting`} prefetch={false} aria-label={`Add Meet link: ${title}`}>Add Meet link</Link>

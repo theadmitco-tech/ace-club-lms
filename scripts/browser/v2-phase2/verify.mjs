@@ -402,10 +402,14 @@ async function runTests() {
     const draft = state.drafts[0];
     state.publications = [{ ...publicationProposal({ batchId: draft.id, action: 'publish', expectedRevision: 0 }, state).document, liveRegistrationLimit: 8 }];
     state.liveRegistrations = Array.from({ length: 9 }, (_, index) => ({ studentId: `seat-holder-${index}`, name: `Seat holder ${index}`, active: true, eligible: true, revision: 1 }));
-    const options = state.enrollmentOptions; state.enrollmentOptions = state.liveRegistrations.map(row => ({ ...row }));
+    const options = state.enrollmentOptions; state.enrollmentOptions = [...state.liveRegistrations.map(row => ({ ...row })), { studentId: 'new-attendee', name: 'New attendee', active: false, eligible: true, revision: 0 }];
     try {
       await page.goto(`${origin}/admin/v2/batches/${draft.id}/students`);
       await text(page, 'Live seats given: 9.');
+      // Enrolling in a published live batch gives a live seat unless the Admin unticks it.
+      await button(page, 'Enroll New attendee').click();
+      assert.equal(await page.getByRole('checkbox', { name: /Also give a live seat/ }).isChecked(), true);
+      await button(page, 'Cancel').click();
       assert.equal(await page.getByLabel('Seats in this batch', { exact: true }).count(), 0);
       assert.equal(await page.getByText(/seats left|seats are taken|No seats left/).count(), 0);
       await noOverflow(page);
@@ -562,13 +566,13 @@ async function runTests() {
     const item = publication.getByRole('listitem').filter({ has: page.getByText('Browser revised batch', { exact: true }) });
     await item.getByRole('button', { name: 'Preview publication', exact: true }).click();
     await text(page, 'Scope: this batch only · Full Course · quant, verbal, di');
-    await text(page, 'After publishing, link each live class to its feedback session');
+    await text(page, 'Class completion is automatic');
     assert.equal(state.publications.length, 0);
     await button(page, 'Confirm publish').click();
     await text(page, 'Publication revision 1 published.');
+    // Classes link to their sessions on publication, so no manual completion setup is offered.
     const completionSetup = page.getByRole('link', { name: 'Set up class completion', exact: true });
-    await visible(completionSetup);
-    assert.equal(await completionSetup.getAttribute('href'), `/admin/v2/batches/${saved.id}/live?setup=1#class-session-mapping`);
+    assert.equal(await completionSetup.count(), 0);
     await page.getByRole('button', { name: /Start time \(IST\)/ }).first().click();
     await page.getByRole('option', { name: '7:00 pm', exact: true }).click();
     await button(page, 'Review course and schedule').click();
@@ -578,7 +582,7 @@ async function runTests() {
     assert.equal(state.templates[0].document.events[0].localStartTime, '18:00');
     await item.getByRole('button', { name: 'Preview publication', exact: true }).click();
     await visible(button(page, 'Confirm publish'));
-    await text(page, 'even when only a meeting link changed');
+    await text(page, 'the link is kept when the batch is published again');
     assert.equal(await completionSetup.count(), 0);
     await screenshot(page, 'publication-desktop');
     await button(page, 'Confirm publish').click();

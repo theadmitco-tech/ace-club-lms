@@ -135,7 +135,7 @@ export function ManualEnrollment({ batches, studentId }: { batches: Batch[]; stu
               </select>
             </label>
             {selectedBatch && <label className={styles.toggle}>
-              <input type="checkbox" name="live" />
+              <input type="checkbox" name="live" defaultChecked />
               <span><strong>Give a live seat</strong><small>Lets the student join this batch’s live classes.</small></span>
             </label>}
           </div>

@@ -20,7 +20,7 @@ export default function EnrollmentEditor({ batchId, options, product = 'course',
   const [message, setMessage] = useState('');
   const [query, setQuery] = useState('');
   const busy = useRef(false);
-  const [withSeat, setWithSeat] = useState(false);
+  const [withSeat, setWithSeat] = useState(true);
   const seatsTaken = live ? Object.values(live.seats).filter(seat => seat.active).length : 0;
   const hasSeat = (studentId: string) => !!live?.seats[studentId]?.active;
   /** Gives one live seat; the database still checks enrollment and access. */
@@ -44,10 +44,10 @@ export default function EnrollmentEditor({ batchId, options, product = 'course',
       if (result.status === 'error') setError(result.message);
       else {
         let note = review.active ? 'Student removed from this batch.' : 'Student enrolled in this batch.';
-        if (!review.active && withSeat) note = await giveSeat(review.studentId).catch(() => false)
+        if (!review.active && live && withSeat) note = await giveSeat(review.studentId).catch(() => false)
           ? 'Student enrolled and given a live seat.'
           : 'Student enrolled, but the live seat could not be given. Try Give live seat again.';
-        setMessage(note); setReview(null); setWithSeat(false); router.refresh();
+        setMessage(note); setReview(null); setWithSeat(true); router.refresh();
       }
     } catch { setError('Confirmation was interrupted. Reload the student list to check the result before retrying.'); }
     finally { busy.current = false; setPending(false); }
@@ -76,7 +76,7 @@ export default function EnrollmentEditor({ batchId, options, product = 'course',
         {error && <p role="alert" className={styles.alert}>{error}</p>}
         <div><button type="button" className="btn btn-primary" disabled={pending || !!error} onClick={confirm}>{pending ? 'Saving…' : student.active ? 'Confirm removal' : 'Confirm enrollment'}</button>
           {error ? <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>Reload student list</button>
-            : <button type="button" className="btn btn-secondary" disabled={pending} onClick={() => { setReview(null); setWithSeat(false); }}>Cancel</button>}</div>
+            : <button type="button" className="btn btn-secondary" disabled={pending} onClick={() => { setReview(null); setWithSeat(true); }}>Cancel</button>}</div>
       </div>}
     </li>;
   }
@@ -92,7 +92,7 @@ export default function EnrollmentEditor({ batchId, options, product = 'course',
       {!!available.length && <><h3 className={styles.groupTitle}>Can be enrolled <span>{available.length}</span></h3><ul className={styles.studentList}>{available.map(row)}</ul></>}
       {!!inactive.length && <details className={styles.ineligible}><summary>{inactive.length} {inactive.length === 1 ? 'student' : 'students'} without active {product} access</summary><ul className={styles.studentList}>{inactive.map(row)}</ul></details>}
       {enrolledTotal > 0 && (live
-        ? <p className={styles.nextHint}>Live seats given: {seatsTaken}. Mark classes complete in <Link href={`/admin/v2/batches/${batchId}/live`} prefetch={false}>Live seats &amp; completion</Link>.</p>
+        ? <p className={styles.nextHint}>Live seats given: {seatsTaken}. Classes complete on their own after they end. <Link href={`/admin/v2/batches/${batchId}/live`} prefetch={false}>Live seats &amp; completion</Link></p>
         : <p className={styles.nextHint}>Live seats can be given here once the batch is published with live classes.</p>)}
     </>}
   </section>;
