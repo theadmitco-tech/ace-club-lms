@@ -22,7 +22,7 @@ export default async function LiveOperationsPage({params}:{params:Promise<{batch
     <Link className={styles.back} href={`/admin/v2/batches?batch=${batchId}`} prefetch={false}>← Back to batch</Link>
     <header className={styles.header}>
       <h1 className="admin-page-title">{publication?.title ?? 'Live classes'}</h1>
-      <p className="admin-page-subtitle">Register live attendees, then mark each class complete after it ends. All times IST.</p>
+      <p className="admin-page-subtitle">Give live seats to attendees. Classes linked to a course session complete on their own after they end, and their students are asked for feedback. All times IST.</p>
     </header>
     {result ? <LiveOperations key={`${identity.id}:${batchId}`} batchId={batchId} registrations={result.registrations} classes={result.classes}
       learningEnabled={learningEnabled} mappings={mappings ?? []} mappingsAvailable={!learningEnabled || !!mappings} publication={publication} />

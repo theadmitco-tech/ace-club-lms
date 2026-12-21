@@ -162,7 +162,7 @@ export function isV2BatchAuthoringEnabled() { return true; }
 `);
   await put('src/lib/server/v2ContentPublishing.ts', 'export function isV2ContentPublishingEnabled() { return '+workflow+'; } export async function readContentWorkspace():Promise<import("@/lib/v2ContentPublishing").ContentWorkspace|null>{return null;}');
   await put('src/lib/server/v2LearningFeature.ts', 'export function isV2LearningEnabled() { return false; }');
-  await put('src/lib/server/v2Learning.ts', 'export async function getMyV2LearningState(_batchId: string) { return null; }');
+  await put('src/lib/server/v2Learning.ts', 'export async function getMyV2LearningState(_batchId: string) { return null; }\nexport async function readV2LiveMappings(_batchId: unknown): Promise<{ eventKey: string; sessionKey: string; publicationRevision: number }[] | null> { return null; }');
   await put('src/lib/server/v2StudentScheduleFeature.ts', 'export function isV2StudentScheduleEnabled() { return true; }');
   await put('src/lib/server/studentProfile.ts', "export async function getMyDisplayName() { return 'Synthetic Student'; }\nexport function requestTime() { return Date.now(); }");
   await put('src/lib/server/v2Products.ts', "import type { V2ProductAccess } from '@/lib/v2Products';\nexport async function getMyV2Access(): Promise<V2ProductAccess[]> { return []; }");

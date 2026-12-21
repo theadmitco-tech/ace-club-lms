@@ -270,6 +270,7 @@ test('the batch page authorizes before loading either templates or batches and h
     '@/lib/server/v2Batches': { listV2BatchDrafts: async () => { calls.push('batches'); return { status: 'ready',drafts: [] }; } },
     '@/lib/server/v2Enrollments': { listV2EnrollmentOptions: async () => { calls.push('enrollments'); return { status: 'ready',options: [] }; } },
     '@/lib/server/v2StudentDelivery': { readV2LiveOperations: async () => { calls.push('live'); return { registrations: [], classes: [] }; } },
+    '@/lib/server/v2Learning': { readV2LiveMappings: async () => null },
     '@/lib/server/v2Meetings': { readV2MeetingDraft: async () => { calls.push('meetings'); return null; } },
     '@/lib/server/v2SeatLimits': { getV2BatchSeatLimit: async () => { calls.push('seats'); return { limit: 8, taken: 0 }; } },
   }, { process: { env: { VERCEL_ENV: 'development' } } });

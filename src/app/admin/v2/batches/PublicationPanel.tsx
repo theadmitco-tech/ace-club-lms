@@ -107,7 +107,7 @@ export default function PublicationPanel({ drafts, publications, ownerId, focuse
         <div className={batchStyles.actions}>
           {onBack && <button type="button" className="btn btn-primary" onClick={onBack}>{courseMode ? 'Back to course content' : 'View schedule'}</button>}
           {!courseMode && completionBatchId && enrolled === 0 && <a className="btn btn-secondary" href={`/admin/v2/batches/${completionBatchId}/students`}>Enroll students</a>}
-          {completionBatchId && <a className={batchStyles.textLink} href={`/admin/v2/batches/${completionBatchId}/live`}>Set up class completion</a>}
+          {completionBatchId && <a className={batchStyles.textLink} href={`/admin/v2/batches/${completionBatchId}/live`}>Live seats &amp; completion</a>}
         </div>
       </> : review && document ? <div className={batchStyles.publishLayout}>
         <div className={batchStyles.publishMain}>
@@ -184,10 +184,8 @@ export default function PublicationPanel({ drafts, publications, ownerId, focuse
       <p>Delivery: {v2CourseDeliveryLabel(review.proposal.document.events)}</p>
       <p>Saved draft {review.input.batchRevision} → publication revision {review.proposal.document.revision}. All times IST.</p>
       {review.input.action === 'publish' && review.proposal.document.events.some(event => event.kind === 'live') && <aside aria-label="Class completion setup">
-        <strong>Next step: confirm each class’s feedback session</strong>
-        <p>{review.input.expectedRevision > 0
-          ? 'Publishing again requires the session links for unfinished classes to be confirmed again, even when only a meeting link changed. Existing links remain in the history.'
-          : 'After publishing, link each live class to its feedback session before marking it complete.'} After confirmation, select Set up class completion to continue.</p>
+        <strong>Class completion is automatic</strong>
+        <p>Each live class is linked to its course session when it is published, and the link is kept when the batch is published again. Classes complete on their own after they end, and registered students are asked for feedback.</p>
         {review.proposal.document.events.some(event => event.kind === 'live' && !(review.proposal.document.sessions ?? []).some(session => session.section === event.section)) && <p>
           A live-class subject has no course session available for feedback. <a href={`/admin/v2/batches?batch=${review.input.batchId}&outline=1`}>Add a course session</a>, save the draft, then review publication again.
         </p>}
@@ -208,9 +206,5 @@ export default function PublicationPanel({ drafts, publications, ownerId, focuse
     </section>}
     <p role="alert" className={styles.error}>{error}</p>
     <p role="status" aria-live="polite">{message}</p>
-    {completionBatchId && <div className={styles.fields}>
-      <p>The batch is published. Class-to-session links still need confirmation for this publication before unfinished classes can be marked complete.</p>
-      <a className="btn btn-secondary" href={`/admin/v2/batches/${completionBatchId}/live?setup=1#class-session-mapping`}>Set up class completion</a>
-    </div>}
   </section>;
 }
