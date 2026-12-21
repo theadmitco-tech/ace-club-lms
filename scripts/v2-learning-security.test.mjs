@@ -35,7 +35,7 @@ function harness() {
     './portalAuthorization': { getPortalIdentity: async () => { if (state.fault === 'identity') throw Error('private diagnostic'); return state.identity; } },
     '@/utils/supabase/server': { createClient: async () => {
       state.clients++; if (state.fault === 'client') throw Error('private diagnostic');
-      return { rpc: async (...args) => { state.calls.push(args); if (state.fault === 'rpc') throw Error('private diagnostic'); return { data: state.data, error: state.error }; } };
+      return { rpc: async (...args) => { state.calls.push(args); if (state.fault === 'rpc' || (state.failCompletion && args[0] === 'complete_my_ended_v2_live_classes')) throw Error('private diagnostic'); return { data: state.data, error: state.error }; } };
     } },
   });
   return { state, api };
@@ -107,11 +107,18 @@ test('learning DAL binds responses to the requested course and rechecks every re
   assert.equal(await h.api.markV2LearningProgress(progress), true);
   h.state.data = { submitted: true, replayed: true };
   assert.deepEqual(JSON.parse(JSON.stringify(await h.api.submitV2SessionFeedback(feedback))), { submitted: true, replayed: true });
-  assert.deepEqual(JSON.parse(JSON.stringify(h.state.calls[0])), ['get_my_v2_learning_state', { p_batch_id: batchId }]);
-  assert.deepEqual(JSON.parse(JSON.stringify(h.state.calls[3])), ['mark_v2_learning_progress', {
+  // Ended live classes complete before each read, so their feedback shows on the same visit.
+  assert.deepEqual(JSON.parse(JSON.stringify(h.state.calls[0])), ['complete_my_ended_v2_live_classes']);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.state.calls[1])), ['get_my_v2_learning_state', { p_batch_id: batchId }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.state.calls[6])), ['mark_v2_learning_progress', {
     p_batch_id: batchId, p_session_key: sessionKey, p_item_key: itemKey, p_state: 'opened', p_publication_revision: 1,
   }]);
-  assert.ok(h.state.calls.every(([, args]) => !Object.hasOwn(args, 'p_student_id')));
+  assert.ok(h.state.calls.every(([, args]) => !args || !Object.hasOwn(args, 'p_student_id')));
+});
+
+test('a failed live-class completion never blocks the course', async () => {
+  const h = harness(); h.state.data = learning; h.state.failCompletion = true;
+  assert.equal((await h.api.getMyV2LearningState(batchId)).batchId, batchId);
 });
 
 test('transport and provider errors fail closed without exposing diagnostics or stale success', async () => {
