@@ -50,9 +50,9 @@ export const V2_DEFAULT_STUDY_PLAN: V2StudyPlan = {
 /** "QA 1", "VR 1" or "DI 1" for a subject class. */
 export const v2StudyPlanLabel = (item: Extract<V2StudyPlanClass, { kind: 'session' }>) => `${section(item.section).label} ${item.number}`;
 
-/** The class number and topic of a course session titled "QA 1: Topic", or null when the title has no number. */
+/** The class number and topic of a course session titled "QA 1: Topic" (or "QA:1 Topic"), or null when the title has no number. */
 export function v2StudyPlanSessionParts(sectionKey: V2StudyPlanSection, title: string): { number: number; topic: string } | null {
-  const match = new RegExp(`^${section(sectionKey).prefix}\\s*([1-9][0-9]?)(?![0-9])\\s*[:\\-–—.]?\\s*(.*)$`, 'i').exec(title.trim());
+  const match = new RegExp(`^${section(sectionKey).prefix}\\s*[:\\-–—.]?\\s*([1-9][0-9]?)(?![0-9])\\s*[:\\-–—.]?\\s*(.*)$`, 'i').exec(title.trim());
   return match ? { number: Number(match[1]), topic: match[2].trim() || title.trim() } : null;
 }
 

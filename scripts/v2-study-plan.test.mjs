@@ -32,7 +32,10 @@ test('the built-in plan has week 0 and eight weeks of classes', () => {
 test('session titles give the class number and topic', () => {
   assert.deepEqual(v2StudyPlanSessionParts('quant', 'QA 1: Fractions + Percentages'), { number: 1, topic: 'Fractions + Percentages' });
   assert.deepEqual(v2StudyPlanSessionParts('verbal', 'VA 12 - Boldface'), { number: 12, topic: 'Boldface' });
+  assert.deepEqual(v2StudyPlanSessionParts('di', 'DI:3 Multi Source Reasoning'), { number: 3, topic: 'Multi Source Reasoning' });
+  assert.deepEqual(v2StudyPlanSessionParts('di', 'DI-4: Two-Part Analysis'), { number: 4, topic: 'Two-Part Analysis' });
   assert.equal(v2StudyPlanSessionParts('di', 'Data Sufficiency'), null);
+  assert.equal(v2StudyPlanSessionParts('di', 'DI: Data Sufficiency'), null);
   assert.equal(v2StudyPlanSessionParts('quant', 'VA 1: Tone'), null);
 });
 
