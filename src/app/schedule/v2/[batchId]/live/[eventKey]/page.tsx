@@ -24,6 +24,8 @@ export default async function LiveClassPage({ params }: { params: Promise<{ batc
   const [meeting, studentName, learning] = await Promise.all([getMyV2Meeting(batchId, eventKey), getMyDisplayName(), learningEnabled ? getMyV2LearningState(batchId).catch(() => null) : Promise.resolve(null)]);
   const event = learning?.liveEvents.find(item => item.key === eventKey);
   const back = learningEnabled ? `/schedule/v2/${batchId}?view=live` : '/schedule/v2';
+  // Owed feedback in this subject keeps its other sessions, and their live classes, closed until it is sent.
+  const owed = !meeting && event && event.section !== 'programme' ? learning?.obligations.filter(item => item.section === event.section) ?? [] : [];
   return <div className="student-page"><StudentHeader studentName={studentName} /><main className="student-main"><div className="student-container">
     <Link className={styles.backLink} href={back}>← Live classes</Link>
     <section className={styles.liveCard} aria-labelledby="live-class-title">
@@ -33,7 +35,11 @@ export default async function LiveClassPage({ params }: { params: Promise<{ batc
       {meeting ? <>
         <a className={styles.joinButton} href={`/api/v2/meeting?batchId=${batchId}&eventKey=${eventKey}`} target="_blank" rel="noopener noreferrer">Join Google Meet <span aria-hidden="true">↗</span></a>
         <p className={styles.liveHint}>Opens in a new tab. Attending is optional; the recording is added to the session afterwards.</p>
-      </> : <div className={styles.liveUnavailable}>
+      </> : owed.length ? <div className={styles.liveUnavailable}>
+        <h2>Share your feedback to join this class</h2>
+        <p>{owed.length === 1 ? <>Tell us how <strong>{owed[0].sessionTitle}</strong> went first.</> : <>{owed.length} earlier sessions are waiting for your feedback.</>} It takes under a minute, and this class opens as soon as it’s sent.</p>
+        <div className={styles.row}><Link className={styles.joinButton} href={`/schedule/v2/${batchId}?subject=${event!.section}`}>Give feedback</Link></div>
+      </div> : <div className={styles.liveUnavailable}>
         <h2>You can’t join this class right now</h2>
         <ul>
           <li>The class may have ended, or its meeting link isn’t ready yet.</li>
