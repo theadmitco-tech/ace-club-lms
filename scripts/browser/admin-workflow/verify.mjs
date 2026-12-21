@@ -45,7 +45,7 @@ const backend=createServer(async(req,res)=>{try{let body='';for await(const part
 await new Promise(resolve=>backend.listen(0,'127.0.0.1',resolve));
 const root=await createFixtureApp(backend.address().port,true);
 const put=async(file,body)=>{await mkdir(path.dirname(path.join(root,file)),{recursive:true});await writeFile(path.join(root,file),body);};
-const extra=['src/app/admin/v2/students/ManualEnrollment.tsx','src/app/admin/v2/students/EndLiveBatch.tsx','src/app/admin/v2/students/actions.ts','src/app/admin/v2/students/page.tsx','src/app/admin/v2/students/students.module.css','src/app/admin/v2/students/enrollment.module.css','src/app/admin/page.tsx','src/app/admin/v2/students/[studentId]/page.tsx','src/app/admin/v2/students/[studentId]/studentAccess.module.css','src/app/admin/v2/study-plan/page.tsx','src/app/admin/v2/study-plan/StudyPlanBoard.tsx','src/app/admin/v2/study-plan/actions.ts','src/app/admin/v2/study-plan/studyPlan.module.css','src/lib/v2StudyPlan.ts','src/app/admin/v2/help/page.tsx','src/app/admin/v2/help/HelpEditor.tsx','src/app/admin/v2/help/actions.ts','src/app/admin/v2/help/help.module.css','src/lib/v2Help.ts','src/lib/mockLogs.ts','src/app/admin/v2/mocks/page.tsx','src/app/admin/v2/mocks/AdminMockOverview.tsx','src/app/admin/v2/mocks/[studentId]/page.tsx','src/app/admin/v2/mocks/mockPerformance.module.css','src/components/mocks/MockChart.tsx','src/components/mocks/MockAnalyticsView.tsx','src/components/mocks/MockHistory.tsx','src/components/mocks/mocks.module.css'];
+const extra=['src/app/admin/v2/students/ManualEnrollment.tsx','src/lib/v2BulkEnrollment.ts','src/app/admin/v2/students/EndLiveBatch.tsx','src/app/admin/v2/students/actions.ts','src/app/admin/v2/students/page.tsx','src/app/admin/v2/students/students.module.css','src/app/admin/v2/students/enrollment.module.css','src/app/admin/page.tsx','src/app/admin/v2/students/[studentId]/page.tsx','src/app/admin/v2/students/[studentId]/studentAccess.module.css','src/app/admin/v2/study-plan/page.tsx','src/app/admin/v2/study-plan/StudyPlanBoard.tsx','src/app/admin/v2/study-plan/actions.ts','src/app/admin/v2/study-plan/studyPlan.module.css','src/lib/v2StudyPlan.ts','src/app/admin/v2/help/page.tsx','src/app/admin/v2/help/HelpEditor.tsx','src/app/admin/v2/help/actions.ts','src/app/admin/v2/help/help.module.css','src/lib/v2Help.ts','src/lib/mockLogs.ts','src/app/admin/v2/mocks/page.tsx','src/app/admin/v2/mocks/AdminMockOverview.tsx','src/app/admin/v2/mocks/[studentId]/page.tsx','src/app/admin/v2/mocks/mockPerformance.module.css','src/components/mocks/MockChart.tsx','src/components/mocks/MockAnalyticsView.tsx','src/components/mocks/MockHistory.tsx','src/components/mocks/mocks.module.css'];
 const testedSourceHashes={};for(const file of [...sources,...extra])testedSourceHashes[file]=createHash('sha256').update(await readFile(path.join(repo,file))).digest('hex');
 for(const file of extra){await mkdir(path.dirname(path.join(root,file)),{recursive:true});await copyFile(path.join(repo,file),path.join(root,file));}
 await put('src/app/admin/page.tsx',`import {redirect} from 'next/navigation';export default function Page(){redirect('/admin/v2/content');}`);
@@ -223,6 +223,28 @@ await page.getByLabel('Batch',{exact:true}).selectOption({label:'No live batch'}
   await page.screenshot({path:path.join(output,'admin-add-student.png')});
   await page.setViewportSize({width:390,height:900});await page.screenshot({path:path.join(output,'admin-add-student-mobile.png')});
   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+ },1280);
+ await test('Several students are enrolled from a pasted list, and only failures are retried',async page=>{
+  const sent=[];let failOnce=true;
+  await page.route('**/api/admin/v2/manual-enrollment',async route=>{const body=route.request().postDataJSON();sent.push(body);
+   if(body.email==='ravi@example.com'&&failOnce){failOnce=false;return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'The selected live batch is full.'})});}
+   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({studentId:'00000000-0000-4000-8000-000000000001',expiresAt:null})});});
+  await page.goto(origin+'/admin/v2/students');await page.getByRole('heading',{name:'Students',exact:true,level:1}).waitFor();
+  await page.getByRole('button',{name:'Add student',exact:true}).click();
+  await page.getByRole('button',{name:'Several students',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Add several students',exact:true});await dialog.waitFor();
+  await dialog.getByRole('textbox',{name:/^Students/}).fill('Full Name,Email address\nAsha Rao,asha@example.com\nRavi Kumar,ravi@example.com\n,\nCareers,');
+  await dialog.getByRole('textbox',{name:'Note or payment reference'}).fill('Partner cohort');
+  await dialog.getByRole('button',{name:'Enroll students',exact:true}).click();
+  await dialog.getByRole('alert').filter({hasText:'1 of 2 could not be enrolled'}).waitFor();
+  await dialog.getByText('The selected live batch is full.').waitFor();
+  await dialog.getByRole('status').filter({hasText:'1 of 2 enrolled · 2 lines without an email skipped.'}).waitFor();
+  assert.deepEqual(sent.map(item=>[item.name,item.email,item.product]),[['Asha Rao','asha@example.com','full_batch'],['Ravi Kumar','ravi@example.com','full_batch']]);
+  await page.screenshot({path:path.join(output,'admin-add-students-bulk.png')});
+  await dialog.getByRole('button',{name:'Enroll students',exact:true}).click();
+  await dialog.getByRole('button',{name:'Done',exact:true}).waitFor();
+  assert.equal(sent.length,3,'only the failed student is sent again');assert.equal(sent[2].email,'ravi@example.com');
+  assert.notEqual(sent[2].requestId,sent[0].requestId);
  },1280);
  await test('Help editor reads cleanly on a laptop and a phone',async page=>{
   await page.goto(origin+'/admin/v2/help');await page.getByRole('heading',{name:'Help',exact:true,level:1}).waitFor();
