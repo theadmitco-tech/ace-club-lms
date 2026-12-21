@@ -13,8 +13,7 @@ import BatchDraftEditor from './BatchDraftEditor';
 import PublicationPanel from './PublicationPanel';
 
 /** Live seats when a batch has no Admin-set limit. Each batch's own limit comes with its roster. */
-export const LIVE_SEAT_LIMIT = 8;
-export type BatchRoster = { enrolled: number | null; liveSeats: number | null; seatLimit?: number | null; meetLinks?: string[] | null; completed?: string[] | null };
+export type BatchRoster = { enrolled: number | null; liveSeats: number | null; meetLinks?: string[] | null; completed?: string[] | null };
 type Props = { rosters?: Record<string, BatchRoster>; archives?: {batchId:string;revision:number;archived:boolean}[]|null; drafts: V2BatchDraft[]; templates: V2TemplateDraft[]; publications: V2Publication[]; ownerId: string; initialBatchId?: string; outlineOpen?: boolean; initialSessionKey?: string; reviewOpen?: boolean };
 type Task = 'schedule' | 'edit' | 'publish';
 function subjectLabel(batch: V2BatchDraft) {
@@ -22,12 +21,10 @@ function subjectLabel(batch: V2BatchDraft) {
 }
 function RosterSummary({ roster }: { roster?: BatchRoster }) {
   if (!roster) return null;
-  const seatLimit = roster.seatLimit ?? LIVE_SEAT_LIMIT;
-  const full = roster.liveSeats !== null && roster.liveSeats >= seatLimit;
   return <p className={styles.roster}>
     <span>{roster.enrolled === null ? 'Enrollment unavailable' : `${roster.enrolled} enrolled`}</span>
     <span aria-hidden="true">·</span>
-    <span data-full={full || undefined}>{roster.liveSeats === null ? 'Live seats unavailable' : `${roster.liveSeats} / ${seatLimit} live seats${full ? ' · Full' : ''}`}</span>
+    <span>{roster.liveSeats === null ? 'Live seats unavailable' : `${roster.liveSeats} ${roster.liveSeats === 1 ? 'live seat' : 'live seats'}`}</span>
   </p>;
 }
 /** Per-class readiness: a private Meet link and, once the class has ended, completion. */
@@ -47,12 +44,12 @@ function ClassStatus({ batchId, eventKey, title, startsAt, durationMinutes, publ
 function OverviewTiles({ classes, roster, now }: { classes: V2BatchDraft['events']; roster?: BatchRoster; now: number }) {
   const upcoming = classes.find(event => event.startsAt && Date.parse(event.startsAt) + (event.durationMinutes ?? 0) * 60000 >= now);
   const dated = classes.filter(event => event.startsAt).length;
-  const seats = roster?.liveSeats ?? null, seatLimit = roster?.seatLimit ?? LIVE_SEAT_LIMIT;
+  const seats = roster?.liveSeats ?? null;
   return <dl className={styles.tiles}>
     <div><dt>Next class</dt><dd>{upcoming?.startsAt ? <><strong>{dateLabel(upcoming.startsAt, { weekday: 'short', day: 'numeric', month: 'short' })}</strong><span>{dateLabel(upcoming.startsAt, { hour: 'numeric', minute: '2-digit' })} · {upcoming.title}</span></> : <><strong>None scheduled</strong><span>{classes.length ? 'All classes have ended' : 'Add live classes'}</span></>}</dd></div>
     <div><dt>Live classes</dt><dd><strong>{classes.length}</strong><span>{dated === classes.length ? (classes.length ? 'All dated' : 'None yet') : `${classes.length - dated} without a date`}</span></dd></div>
     <div><dt>Students</dt><dd><strong>{roster?.enrolled ?? '—'}</strong><span>{roster?.enrolled == null ? 'Unavailable' : 'enrolled'}</span></dd></div>
-    <div><dt>Live seats</dt><dd><strong>{seats ?? '—'}<small> / {seatLimit}</small></strong>{seats === null ? <span>Unavailable</span> : <><span>{seats >= seatLimit ? 'Full' : `${seatLimit - seats} open`}</span><meter min={0} max={seatLimit} value={seats} aria-label="Live seats taken" /></>}</dd></div>
+    <div><dt>Live seats</dt><dd><strong>{seats ?? '—'}</strong><span>{seats === null ? 'Unavailable' : 'given · no limit'}</span></dd></div>
   </dl>;
 }
 function statusLabel(batch: V2BatchDraft, publication?: V2Publication) {
@@ -162,7 +159,7 @@ export default function BatchWorkspace({ rosters = {}, archives = [], drafts, te
         {!!classes.length && <><Link href={`/admin/v2/batches/${current.id}/meeting`}>Meeting links</Link><Link href={`/admin/v2/batches/${current.id}/live`}>Live seats &amp; completion</Link></>}
       </nav>
       {tab === 'schedule' && <OverviewTiles classes={classes} roster={rosters[current.id]} now={now} />}
-      {tab === 'schedule' && <BatchSetupSteps steps={batchSteps(current, publication, rosters[current.id], rosters[current.id]?.seatLimit ?? LIVE_SEAT_LIMIT, () => task('edit'), () => task('publish'))} />}
+      {tab === 'schedule' && <BatchSetupSteps steps={batchSteps(current, publication, rosters[current.id], () => task('edit'), () => task('publish'))} />}
       {tab === 'schedule' ? <section className={styles.schedule} aria-labelledby="live-schedule-title">
         <div className={styles.scheduleHeader}><div><h2 id="live-schedule-title">Live classes</h2><p>{publication?.state === 'published' && publication.batchRevision !== current.revision ? 'Showing saved changes that students do not see yet.' : publication?.state === 'published' ? 'Students with access see this schedule.' : 'Private until published.'}</p></div></div>
         {classes.length ? <ol className={styles.timetable}>{classes.map(event => <li key={event.key}>

@@ -14,12 +14,12 @@ import styles from '../batchPage.module.css';
 type Review = { kind: 'registration'; student: V2EnrollmentOption } | { kind: 'completion'; event: V2LiveClassStatus };
 type Props = {
   batchId: string; registrations: V2EnrollmentOption[]; classes: V2LiveClassStatus[]; learningEnabled?: boolean;
-  mappings?: V2LiveMapping[]; mappingsAvailable?: boolean; publication?: V2Publication; seatLimit?: number;
+  mappings?: V2LiveMapping[]; mappingsAvailable?: boolean; publication?: V2Publication;
 };
 const completedLabel = (value: string) => new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(value));
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join('') || '?';
 
-export default function LiveOperations({ batchId, registrations, classes, learningEnabled = false, mappings = [], mappingsAvailable = true, publication, seatLimit = 8 }: Props) {
+export default function LiveOperations({ batchId, registrations, classes, learningEnabled = false, mappings = [], mappingsAvailable = true, publication }: Props) {
   const router = useRouter();
   const [review, setReview] = useState<Review | null>(null);
   const [pending, setPending] = useState(false);
@@ -31,7 +31,6 @@ export default function LiveOperations({ batchId, registrations, classes, learni
   const registered = registrations.filter(student => student.active);
   const available = registrations.filter(student => !student.active && student.eligible);
   const ineligible = registrations.filter(student => !student.active && !student.eligible);
-  const full = registered.length >= seatLimit;
   const locked = pending || !!review || !!error;
 
   async function confirm() {
@@ -49,11 +48,11 @@ export default function LiveOperations({ batchId, registrations, classes, learni
 
   function studentRow(student: V2EnrollmentOption) {
     const reviewing = review?.kind === 'registration' && review.student.studentId === student.studentId;
-    const blocked = !student.active && (!student.eligible || !classes.length || full);
+    const blocked = !student.active && (!student.eligible || !classes.length);
     return <li key={student.studentId} className={styles.studentRow} data-reviewing={reviewing || undefined}>
       <span className={styles.avatar} aria-hidden="true">{initials(student.name)}</span>
       <div className={styles.studentMain}><strong>{student.name}</strong>
-        <span>{student.active ? 'Live seat' : !student.eligible ? 'Enrollment or course access inactive' : full ? 'No seats left' : 'Enrolled · no live seat'}</span></div>
+        <span>{student.active ? 'Live seat' : !student.eligible ? 'Enrollment or course access inactive' : 'Enrolled · no live seat'}</span></div>
       {!reviewing && (student.eligible || student.active) && <button type="button" className={student.active ? styles.quietAction : styles.secondaryAction} disabled={locked || blocked}
         aria-label={`${student.active ? 'Remove live seat' : 'Give live seat'}: ${student.name}`} onClick={() => { setReview({ kind: 'registration', student }); setMessage(''); }}>
         {student.active ? 'Remove' : 'Give seat'}</button>}
@@ -92,9 +91,8 @@ export default function LiveOperations({ batchId, registrations, classes, learni
     </div>}
 
     <section className={styles.panel} aria-labelledby="live-registrations-heading">
-      <div className={styles.panelHead}><h2 id="live-registrations-heading">Live registrations</h2><span className={styles.count} data-full={full || undefined}>{registered.length} / {seatLimit} seats</span></div>
-      <meter className={styles.seatMeter} min={0} max={seatLimit} value={registered.length} aria-label="Live seats taken" />
-      <p className={styles.panelIntro}>{full ? `All ${seatLimit} seats are taken. There is no waitlist; remove a seat to free one.` : `${seatLimit - registered.length} of ${seatLimit} seats open.`} Attendance is optional, and recordings stay available to every enrolled student.</p>
+      <div className={styles.panelHead}><h2 id="live-registrations-heading">Live registrations</h2><span className={styles.count}>{registered.length} {registered.length === 1 ? 'live seat' : 'live seats'}</span></div>
+      <p className={styles.panelIntro}>There is no seat limit: give a live seat to every enrolled student who will attend. Attendance is optional, and recordings stay available to every enrolled student.</p>
       {!registrations.length ? <div className={styles.empty}><p>No students are enrolled in this batch yet. Enroll students first, then give them live seats.</p>
         <Link className={styles.secondaryAction} href={`/admin/v2/batches/${batchId}/students`} prefetch={false}>Enroll students</Link></div> : <>
         <h3 className={styles.groupTitle}>Registered <span>{registered.length}</span></h3>

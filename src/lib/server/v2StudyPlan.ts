@@ -1,6 +1,7 @@
 import 'server-only';
 import { createClient } from '@/utils/supabase/server';
 import { listV2BatchDrafts } from './v2Batches';
+import { readContentWorkspace } from './v2ContentPublishing';
 import { courseReadmePosition } from '@/lib/v2CourseReadmes';
 import { parseV2StudyPlan, V2_DEFAULT_STUDY_PLAN, type V2LibrarySession, type V2StudyPlan, type V2StudyPlanRecord, type V2StudyPlanSection } from '@/lib/v2StudyPlan';
 
@@ -29,21 +30,28 @@ export async function saveV2StudyPlan(value: unknown, expectedRevision: unknown)
   try {
     const { data, error } = await (await createClient()).rpc('save_v2_study_plan', { p_plan: plan, p_expected_revision: expectedRevision });
     if (error?.code === 'PT409' || error?.code === '23505') return { status: 'conflict', message: 'Another save changed the Study Plan after this page opened. Reload to see it, then make your changes again.' };
-    if (error) return { status: 'error', message: 'The Study Plan could not be saved. Check Admin access and try again.' };
+    if (error?.code === '42501') return { status: 'error', message: 'The Study Plan could not be saved: this account is not an active Admin. Sign out and back in, then try again.' };
+    if (error?.code === '22023') return { status: 'error', message: 'The Study Plan could not be saved: the database rejected the plan as invalid. Reload and try again.' };
+    if (error) return { status: 'error', message: `The Study Plan could not be saved (database error ${error.code || 'unknown'}). Reload and try again.` };
     const record = toRecord(data);
     return record ? { status: 'saved', record } : { status: 'error', message: 'The save could not be confirmed. Reload to check.' };
   } catch { return { status: 'error', message: 'The Study Plan could not be saved. Check your connection and try again.' }; }
 }
 
-/** Sessions of the three shared libraries, as saved in Course content, for placing in weeks. Admin only. */
+/**
+ * Sessions of the three shared libraries, as saved in Course content, for placing in weeks. Admin only.
+ * A session renamed in Course content shows its published name, as students see it.
+ */
 export async function readV2LibrarySessions(): Promise<V2LibrarySession[] | null> {
   try {
-    const [drafts, sources] = await Promise.all([listV2BatchDrafts(), (await createClient()).from('v2_library_sources').select('section,batch_id')]);
+    const [drafts, sources, workspace] = await Promise.all([listV2BatchDrafts(), (await createClient()).from('v2_library_sources').select('section,batch_id'), readContentWorkspace()]);
     if (drafts.status !== 'ready' || sources.error || !sources.data) return null;
     return sources.data.flatMap(source => {
       const section = source.section as V2StudyPlanSection;
       const draft = drafts.drafts.find(item => item.id === source.batch_id);
-      return (draft?.sessions ?? []).filter(session => session.section === section && !courseReadmePosition(session.key)).map(session => ({ section, key: session.key, title: session.title }));
+      const published = new Map((workspace?.courses.find(course => course.batchId === source.batch_id)?.anchors ?? []).map(session => [session.key, session.title]));
+      return (draft?.sessions ?? []).filter(session => session.section === section && !courseReadmePosition(session.key))
+        .map(session => ({ section, key: session.key, title: published.get(session.key) || session.title }));
     });
   } catch { return null; }
 }

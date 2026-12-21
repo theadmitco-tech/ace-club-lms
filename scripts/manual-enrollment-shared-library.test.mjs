@@ -66,12 +66,10 @@ test('manual access, shared content and one live cohort preserve payment and acc
   assert.equal(rpc(s, 'can_access_v2_product', "'quant_crash','quant'"), true);
   grant(s, next, true);
   assert.equal(db.query(`select count(*) from public.v2_live_registrations where student_id='${s}' and active`), '1');
-  const full = f.batch('quant', true); f.publish(full);
-  for (let i = 0; i < 8; i++) grant(student(), full, true);
-  const ninth = student();
-  db.rejects(as(f.admin, `select public.grant_v2_manual_enrollment('${randomUUID()}','${ninth}','quant_crash','${full.id}',true,'Offline enrollment')`), /Live batch is full/);
-  assert.equal(db.query(`select count(*) from public.v2_manual_access where student_id='${ninth}'`), '0');
-  assert.equal(db.query(`select is_active from public.profiles where id='${ninth}'`), 'f');
+  // Live batches have no seat limit: more than the former eight all get a live seat.
+  const large = f.batch('quant', true); f.publish(large);
+  for (let i = 0; i < 12; i++) grant(student(), large, true);
+  assert.equal(db.query(`select count(*) from public.v2_live_registrations where batch_id='${large.id}' and active`), '12');
   db.query(`update public.v2_manual_access set revoked_at=now() where student_id='${s}'`);
   assert.equal(course(s, old), null);
   assert.deepEqual(rpc(s, 'get_my_v2_access'), []);

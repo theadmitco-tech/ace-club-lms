@@ -228,7 +228,6 @@
 .inlineConfirm span { flex: 1 1 260px; }
 @media (max-width: 900px) { .creationForm .scheduleRow { grid-template-columns: 28px minmax(0, 1fr) 36px; } .creationForm .scheduleRow .classFields, .creationForm .scheduleRow .noDate, .creationForm .scheduleRow .liveToggle { grid-column: 2 / -1; } }
 .roster { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; font-size: 13px; color: #4d6157; }
-.roster [data-full] { color: #8a4b12; font-weight: 600; }
 .archivePrompt { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px; border: 1px solid #e3d6a6; background: #fbf8ec; border-radius: 8px; }
 .archivePrompt p { flex: 1 1 280px; margin: 0; font-size: 14px; }
 .creationForm .liveToggle input, .patternFill .weekdays input { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; flex: none; display: inline-block; }

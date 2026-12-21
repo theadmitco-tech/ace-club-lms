@@ -107,9 +107,8 @@ export default function CheckoutForm({ offer, liveBatches, availability, email, 
               <label htmlFor="live-batch">Live batch</label>
               <select id="live-batch" value={batchId} disabled={busy} onChange={e => { reset(); setBatchId(e.target.value); }}>
                 {!openBatches.length && <option value="">All batches are full</option>}
-                {liveBatches.map(batch => { const left = seats(batch.batchId)?.placesRemaining ?? 0; return <option key={batch.batchId} value={batch.batchId} disabled={!left}>{batch.title} · {left ? `${left} ${left === 1 ? 'seat' : 'seats'} left` : 'Full'}</option>; })}
+                {liveBatches.map(batch => { const left = seats(batch.batchId)?.placesRemaining ?? 0; return <option key={batch.batchId} value={batch.batchId} disabled={!left}>{batch.title}</option>; })}
               </select>
-              <small>Your seat is held for 15 minutes while you pay. There’s no waitlist.</small>
             </>}
           </div>}
           <Link href={offer.kind === 'renewal' ? '/account/access' : '/courses/v2'} prefetch={false}>{offer.kind === 'renewal' ? '← My access' : '← Change selection'}</Link>

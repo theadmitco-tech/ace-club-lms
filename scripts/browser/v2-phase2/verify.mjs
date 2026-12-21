@@ -398,19 +398,18 @@ async function runTests() {
     assert.equal(state.calls.filter((call) => call.method === 'setV2Enrollment').length, 1);
   });
 
-  await test('Admin sets the live seats for a batch and cannot go below seats taken', async (page) => {
+  await test('Batches have no live seat limit: no limit field, and seats stay available', async (page) => {
     const draft = state.drafts[0];
     state.publications = [{ ...publicationProposal({ batchId: draft.id, action: 'publish', expectedRevision: 0 }, state).document, liveRegistrationLimit: 8 }];
-    state.liveRegistrations = [{ studentId: 'seat-holder', name: 'Seat holder', active: true, eligible: true, revision: 1 }, { studentId: 'seat-holder-2', name: 'Seat holder 2', active: true, eligible: true, revision: 1 }];
-    await page.goto(`${origin}/admin/v2/batches/${draft.id}/students`);
-    const field = page.getByLabel('Seats in this batch', { exact: true });
-    assert.equal(await field.inputValue(), '8'); await text(page, '2 taken.');
-    await field.fill('12'); await button(page, 'Save').click();
-    await text(page, 'Saved. This batch now has 12 live seats.'); assert.equal(state.seatLimits[draft.id], 12);
-    await field.fill('1'); await field.press('Enter');
-    await text(page, '2 live seats are already taken or being paid for, so the limit must be at least 2.'); assert.equal(state.seatLimits[draft.id], 12);
-    await page.reload(); assert.equal(await page.getByLabel('Seats in this batch', { exact: true }).inputValue(), '12');
-    await noOverflow(page);
+    state.liveRegistrations = Array.from({ length: 9 }, (_, index) => ({ studentId: `seat-holder-${index}`, name: `Seat holder ${index}`, active: true, eligible: true, revision: 1 }));
+    const options = state.enrollmentOptions; state.enrollmentOptions = state.liveRegistrations.map(row => ({ ...row }));
+    try {
+      await page.goto(`${origin}/admin/v2/batches/${draft.id}/students`);
+      await text(page, 'Live seats given: 9.');
+      assert.equal(await page.getByLabel('Seats in this batch', { exact: true }).count(), 0);
+      assert.equal(await page.getByText(/seats left|seats are taken|No seats left/).count(), 0);
+      await noOverflow(page);
+    } finally { state.enrollmentOptions = options; }
   });
   await test('Empty screens and recoverable list errors', async (page) => {
     state.templates = [];

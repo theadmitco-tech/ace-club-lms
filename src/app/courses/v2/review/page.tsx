@@ -94,7 +94,7 @@ export default async function CourseReviewPage({ searchParams }: { searchParams:
             <ul className={styles.points}>
               <li>Three months of portal access from the day you pay</li>
               <li>Every recording, reading and worksheet</li>
-              {full ? <li>Live classes over 8 weeks, in a small batch</li> : <li>Recorded course; live classes come with the Live Course</li>}
+              {full ? <li>Live classes over 8 weeks</li> : <li>Recorded course; live classes come with the Live Course</li>}
             </ul>
             {!full && <p className={styles.muted}>You get the subjects you picked. Selecting all three does not create a Full Course purchase.</p>}
             {checkoutEnabled ? <Link className={styles.primary} href={`/courses/v2/checkout?${new URLSearchParams(codes.map(code => ['course', full ? 'full_course' : courseIdentity(code)]))}`}>Register</Link> : <p className={styles.soon}>Online purchase opens soon.</p>}
