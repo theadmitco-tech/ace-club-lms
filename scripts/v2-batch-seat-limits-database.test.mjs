@@ -18,33 +18,23 @@ function setup(db){
 }
 
 // Synthetic accounts, batches and payments in a disposable database; no hosted connection is used.
-test('Admins set each batch\'s live seats; checkout, payment and Admin seats all respect it',{timeout:240000},()=>withDisposablePostgres(async db=>{
- const f=setup(db),b=f.batch('full_course',true),other=f.batch('quant',true);f.publish(b);f.publish(other);
- const limit=batch=>JSON.parse(db.query(as(f.admin,`select public.get_v2_batch_seat_limit('${batch.id}')`)));
- const setLimit=(batch,n,who=f.admin)=>as(who,`select public.set_v2_batch_seat_limit('${batch.id}',${n})`);
- const availability=()=>JSON.parse(db.query(as(f.student(),'select public.list_v2_live_availability()')));
- assert.deepEqual(limit(b),{limit:8,taken:0},'batches without a value keep eight');
- db.rejects(setLimit(b,3,f.student()),/Active Admin access required/);
- for(const bad of [0,501])db.rejects(setLimit(b,bad),/between 1 and 500/);
-
- assert.deepEqual(JSON.parse(db.query(setLimit(b,3))),{limit:3,taken:0});
- assert.equal(availability().find(a=>a.batchId===b.id).capacity,3);
- assert.equal(availability().find(a=>a.batchId===other.id).capacity,8);
- const students=Array.from({length:5},()=>f.student());
+test('live batches have no seat limit: checkout, payment and Admin seats keep going past any old limit',{timeout:240000},()=>withDisposablePostgres(async db=>{
+ const f=setup(db),b=f.batch('full_course',true);f.publish(b);
+ const availability=()=>JSON.parse(db.query(as(f.student(),'select public.list_v2_live_availability()'))).find(a=>a.batchId===b.id);
+ // A limit saved before seat limits were removed no longer applies.
+ db.query(as(f.admin,`select public.set_v2_batch_seat_limit('${b.id}',2)`));
+ const students=Array.from({length:10},()=>f.student());
  const results=await Promise.allSettled(students.map(s=>db.concurrentQuery(f.prepareSQL(s,[b],[b]))));
- assert.equal(results.filter(r=>r.status==='fulfilled').length,3,'only three checkouts hold a seat');
- const held=results.filter(r=>r.status==='fulfilled').map(r=>JSON.parse(r.value));
- for(const c of held){f.attach(c.id);assert.equal(f.capture(c).state,'fulfilled');}
- assert.equal(db.query(`select count(*) from public.v2_live_registrations where batch_id='${b.id}' and active`),'3');
- assert.equal(availability().find(a=>a.batchId===b.id).placesRemaining,0);
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,10,'every checkout gets a live seat');
+ for(const r of results){const c=JSON.parse(r.value);f.attach(c.id);assert.equal(f.capture(c).state,'fulfilled');}
+ assert.equal(db.query(`select count(*) from public.v2_live_registrations where batch_id='${b.id}' and active`),'10');
+ assert.ok(availability().placesRemaining>0,'the batch stays open');
 
- const waiting=students[results.findIndex(r=>r.status==='rejected')];
- // Course access without a seat (an Admin enrollment), then the Admin seat path respects the limit.
- db.query(as(f.admin,`select public.grant_v2_manual_enrollment('${randomUUID()}','${waiting}','full_batch','${b.id}',false,'Seat limit check')`));
- db.rejects(as(f.admin,`select public.set_v2_live_registration('${b.id}','${waiting}',true,0)`),/Live batch is full/);
- db.rejects(setLimit(b,2),/3 live seats are already taken/);
- assert.deepEqual(JSON.parse(db.query(setLimit(b,4))),{limit:4,taken:3});
+ // The Admin paths give seats past the former eight as well.
+ for(let i=0;i<3;i++)db.query(as(f.admin,`select public.grant_v2_manual_enrollment('${randomUUID()}','${f.student()}','full_batch','${b.id}',true,'No seat limit check')`));
+ const waiting=f.student();
+ db.query(as(f.admin,`select public.grant_v2_manual_enrollment('${randomUUID()}','${waiting}','full_batch','${b.id}',false,'No seat limit check')`));
  db.query(as(f.admin,`select public.set_v2_live_registration('${b.id}','${waiting}',true,0)`));
- assert.equal(db.query(`select count(*) from public.v2_live_registrations where batch_id='${b.id}' and active`),'4');
- db.rejects(as(f.student(),'select count(*) from public.v2_batch_seat_limits'),/permission denied/);
+ assert.equal(db.query(`select count(*) from public.v2_live_registrations where batch_id='${b.id}' and active`),'14');
+ db.rejects(as(f.student(),`select public.v2_live_seat_limit('${b.id}')`),/permission denied/);
 }));

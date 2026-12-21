@@ -8,7 +8,7 @@ import styles from './batchWorkspace.module.css';
 type Step = { key: string; label: string; done: boolean; optional?: boolean; next: { title: string; detail: string; action: string; href?: string; onClick?: () => void } };
 
 /** Readiness in the approved order: schedule → private Meet links → publish → enroll → live seats. */
-export function batchSteps(batch: V2BatchDraft, publication: V2Publication | undefined, roster: BatchRoster | undefined, seatLimit: number, onEditSchedule: () => void, onPublish: () => void): Step[] {
+export function batchSteps(batch: V2BatchDraft, publication: V2Publication | undefined, roster: BatchRoster | undefined, onEditSchedule: () => void, onPublish: () => void): Step[] {
   const live = batch.events.filter(event => event.kind !== 'outline');
   const dated = live.filter(event => event.startsAt).length;
   const linked = roster?.meetLinks ? live.filter(event => roster.meetLinks!.includes(event.key)).length : null;
@@ -25,7 +25,7 @@ export function batchSteps(batch: V2BatchDraft, publication: V2Publication | und
     { key: 'enroll', label: 'Students', done: !!roster?.enrolled,
       next: { title: 'Enroll students', detail: `Add students who have active ${access} access. Enrolled students see this batch’s schedule.`, action: 'Enroll students', href: `/admin/v2/batches/${batch.id}/students` } },
     { key: 'seats', label: 'Live seats', done: !!roster?.liveSeats,
-      next: { title: 'Register live attendees', detail: `Up to ${seatLimit} students can join the live classes. Attendance is optional; recordings stay available to everyone enrolled.`, action: 'Register attendees', href: `/admin/v2/batches/${batch.id}/live` } },
+      next: { title: 'Register live attendees', detail: `Give a live seat to each enrolled student who will join the live classes; there is no limit. Attendance is optional; recordings stay available to everyone enrolled.`, action: 'Register attendees', href: `/admin/v2/batches/${batch.id}/live` } },
   ];
 }
 
