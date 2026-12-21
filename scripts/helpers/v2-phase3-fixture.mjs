@@ -9,8 +9,8 @@ export function preparePhase3Database(db){
  apply('20261103120000_fix_v2_integration_conflicts.sql');
  query("alter table auth.users add column raw_app_meta_data jsonb default '{}',add column email_confirmed_at timestamptz,add column created_at timestamptz default now()");
  const admin=randomUUID();query(`insert into auth.users(id,email) values('${admin}','phase3-admin@example.invalid');update public.profiles set role='admin',is_active=true where id='${admin}'`);
- function batch(product='quant',live=false){
-  const templateId=randomUUID(),id=randomUUID(),sessionKey=randomUUID(),eventKey=randomUUID();
+ function batch(product='quant',live=false,keys={}){
+  const templateId=randomUUID(),id=randomUUID(),sessionKey=keys.sessionKey??randomUUID(),eventKey=keys.eventKey??randomUUID();
   const section=product==='full_course'?'quant':product;
   const content=Object.fromEntries(['materials','recordings','preSessionReads','postSessionReads'].map(kind=>[kind,[{key:randomUUID(),title:'Protected resource',url:'https://private.example.test/secret'}]]));
   const document={title:'Published subject',summary:'Private draft summary',durationDays:1,sessions:[{key:sessionKey,title:'Public outline heading',section,content}],events:live?[{key:eventKey,title:'Live class',section,kind:'live',dayOffset:0,localStartTime:'19:00',durationMinutes:60,capacity:8,instructor:''}]:[]};

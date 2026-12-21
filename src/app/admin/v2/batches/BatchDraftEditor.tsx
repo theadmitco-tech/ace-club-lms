@@ -1,4 +1,5 @@
 'use client';
+import { v2LiveClassKey } from '@/lib/v2LiveClassKeys';
 import { CourseSessionsEditor, CourseSessionsPreview } from '../templates/CourseSessions';
 import { BatchDatePicker } from './BatchDatePicker';
 import { TimeSelect } from './TimeSelect';
@@ -147,14 +148,18 @@ export default function BatchDraftEditor({ courseMode = false, drafts, templates
     if (!courseMode && !review && !input.events?.some(item => item.kind !== 'outline')) { setError('Keep at least one live class in this batch.'); return; }
     let request = input;
     if (!review && original) {
+      // Each added class gets its own course session, and an identifier derived from that session,
+      // so publishing links the two without relying on names.
       const sessions = [...(input.sessions ?? [])];
+      const linked = new Set(await Promise.all(sessions.map(session => v2LiveClassKey(session.key))));
+      const events = [];
       for (const item of input.events ?? []) {
-        if (item.kind === 'outline' || original.events.some(saved => saved.key === item.key) || !item.title || !item.section) continue;
-        if (!sessions.some(session => session.title === item.title && session.section === item.section)) {
-          sessions.push({key:crypto.randomUUID(),title:item.title,section:item.section,content:{preSessionReads:[],postSessionReads:[],recordings:[],materials:[]}});
-        }
+        if (item.kind === 'outline' || original.events.some(saved => saved.key === item.key) || !item.title || !item.section || linked.has(item.key)) { events.push(item); continue; }
+        const sessionKey = crypto.randomUUID();
+        sessions.push({key:sessionKey,title:item.title,section:item.section,content:{preSessionReads:[],postSessionReads:[],recordings:[],materials:[]}});
+        events.push({...item, key: await v2LiveClassKey(sessionKey)});
       }
-      request = {...input, sessions: pinCourseReadmes(sessions)};
+      request = {...input, events, sessions: pinCourseReadmes(sessions)};
     }
     const invalid = validateV2BatchInput(request);
     if (invalid) { setError(invalid); return; }

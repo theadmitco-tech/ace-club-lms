@@ -1,5 +1,6 @@
 'use client';
 
+import { v2LiveClassKey } from '@/lib/v2LiveClassKeys';
 import { useRef, useState, type FormEvent } from 'react';
 import { validCurriculumSources, type CurriculumSource } from '@/lib/v2CurriculumLinks';
 import { curriculumLibraries, curriculumClasses } from '@/lib/v2BatchCurriculum';
@@ -146,7 +147,7 @@ export default function NewLiveBatch({ drafts, ownerId, onSaved }: {
     } catch { setError('The save was interrupted. Retry to recover the same batch without creating a duplicate.'); }
     finally { busy.current = false; setPending(false); }
   }
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current || recoveryPending) return;
     if (prepared) { void persist(prepared); return; }
@@ -156,7 +157,9 @@ export default function NewLiveBatch({ drafts, ownerId, onSaved }: {
     const expected = curriculumClasses(selectedSources);
     if (classes.some(item => { const original=expected.find(session=>session.key===item.key); return original && (item.title!==original.title || item.section!==original.section); })) { setError('The course sessions changed. Reload this page to schedule the latest curriculum.'); return; }
     const startDate = liveClasses.map(item => item.date).sort()[0];
-    const events = liveClasses.map(item => ({ key: crypto.randomUUID(), title: item.title.trim(), section: subject === 'full_course' ? item.section ?? 'quant' : subject, kind: 'live' as const,
+    // Each class takes an identifier derived from its course session, so publishing links them.
+    const classKeys = await Promise.all(liveClasses.map(item => v2LiveClassKey(item.key)));
+    const events = liveClasses.map((item, index) => ({ key: classKeys[index], title: item.title.trim(), section: subject === 'full_course' ? item.section ?? 'quant' : subject, kind: 'live' as const,
       dayOffset: (Date.parse(item.date) - Date.parse(startDate)) / 86400000, localStartTime: item.time, durationMinutes: item.duration, instructor: '', capacity: 8 }));
     const endDay = Math.max(...events.map(item => item.dayOffset + Math.ceil((Number(item.localStartTime.slice(0, 2)) * 60 + Number(item.localStartTime.slice(3)) + item.durationMinutes) / 1440)));
     const request: V2TemplateSaveInput = { id: crypto.randomUUID(), requestId: crypto.randomUUID(), expectedRevision: 0, productCode: subject,
