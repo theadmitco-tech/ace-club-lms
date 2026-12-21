@@ -87,14 +87,14 @@ export default function MeetingDraftEditor({ draft, ownerId, published = false }
     <Link className={styles.back} href={`/admin/v2/batches?batch=${draft.batch.id}`} prefetch={false}>← Back to batch</Link>
     <header className={styles.header}>
       <h1 className="admin-page-title">{draft.batch.title}</h1>
-      <p className="admin-page-subtitle">Add the Google Meet link for each live class. Only students with a live seat can open them, once the batch is published. All times IST.</p>
+      <p className="admin-page-subtitle">Add the Google Meet link for each live class. Only students with a live seat can open them. Once the batch is published, a saved link reaches them straight away. All times IST.</p>
     </header>
     <DraftRecoveryNotice available={!!recovery.recovered} unavailable={recovery.unavailable} onRestore={restore} onDiscard={recovery.forget} />
     <section className={styles.panel} aria-labelledby="meet-links-heading">
       <div className={styles.panelHead}><h2 id="meet-links-heading">Meet links</h2><span className={styles.count}>{filled} of {events.length} added</span></div>
       <p className={styles.panelIntro}>Paste a link or just the meeting code. You can leave a class empty and add its link later.</p>
       {saved && <p role="status" className={styles.notice}>{saved === 'recovered' ? 'Previous save recovered. Reload the page before making more changes.' : published
-        ? <>Links saved. Students get them after you <Link href={`/admin/v2/batches?batch=${draft.batch.id}&review=1`} prefetch={false}>publish the batch again</Link>.</>
+        ? 'Links saved. Students with a live seat can join from their schedule now.'
         : 'Links saved. Registered students get them when the batch is published.'}</p>}
       {error && <p role="alert" className={styles.alert}>{error}</p>}
       {!events.length ? <p className={styles.muted}>This batch has no live classes yet.</p> : <fieldset className={styles.meetFields} disabled={pending || !!recovery.recovered}>

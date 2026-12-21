@@ -68,6 +68,7 @@ function harness() {
     '../batchPage.module.css': { default: {} },
     './batchWorkspace.module.css': { default: {} },
     '@/lib/v2CourseReadmes': load('src/lib/v2CourseReadmes.ts'),
+    '@/lib/v2LiveClassKeys': load('src/lib/v2LiveClassKeys.ts', {}, { crypto: globalThis.crypto, TextEncoder }),
     '@/lib/v2LiveBatchSetup': load('src/lib/v2LiveBatchSetup.ts', {}, { Date, Intl }),
     'next/navigation': { useRouter: () => router, usePathname: () => '/admin/v2/templates' } };
   const component = (path, extra = {}) => load(path, { ...dependencies, ...extra }, {
