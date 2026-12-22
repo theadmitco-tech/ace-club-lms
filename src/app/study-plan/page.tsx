@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requirePortalRole } from '@/lib/server/portalAuthorization';
@@ -44,7 +45,7 @@ export default async function StudyPlanPage() {
   const states = await Promise.all(enrolled.schedules.map(item => getMyV2LearningState(item.batchId)));
   const courses: V2StudyPlanCourse[] = states.flatMap(state => state ? [{ batchId: state.batchId, sessions: state.sessions }] : []);
   const weeks = plan.weeks.map((week, number) => ({ week, number }))
-    .filter(({ week, number }) => number > 0 || (week.layout === 'whole' ? week.whole : week.days.some(Boolean)));
+    .filter(({ week, number }) => number > 0 || week.items.length > 0);
 
   return <div className="student-page"><StudentHeader studentName={studentName} /><main className="student-main"><div className={`student-container ${styles.page}`}>
     <header className={styles.intro}>
@@ -58,9 +59,9 @@ export default async function StudyPlanPage() {
           <h2>Week {number}</h2>
           {number === 0 && <span>Before the course</span>}
         </div>
-        {week.layout === 'whole'
-          ? <div className={styles.whole}><Entry item={week.whole} courses={courses} /></div>
-          : <div className={styles.days}>{week.days.map((item, index) => <Entry key={index} item={item} courses={courses} />)}</div>}
+        <div className={styles.days} style={{ '--cols': Math.min(Math.max(week.items.length, 1), 3) } as CSSProperties}>
+          {week.items.length ? week.items.map((item, index) => <Entry key={index} item={item} courses={courses} />) : <Entry item={null} courses={courses} />}
+        </div>
       </li>)}
     </ol>
   </div></main></div>;
