@@ -128,7 +128,7 @@ for (const [file, body] of [
   ['src/lib/server/studentProfile.ts', `export async function getMyDisplayName(){return 'Asha';}export function requestTime(){return Date.parse('2027-01-08T06:00:00Z');}`],
   ['src/lib/server/v2StudentSchedules.ts', `export async function getMyV2BatchSchedules(){return {status:'ready' as const,schedules:[{batchId:'${batchId}'}]};}`],
   ['src/lib/server/v2Learning.ts', `export async function getMyV2LearningState(batchId:string){return {batchId,sessions:${planSessions}};}`],
-  ['src/lib/server/v2StudyPlan.ts', `import {V2_DEFAULT_STUDY_PLAN} from '@/lib/v2StudyPlan';export async function readV2StudyPlan(){const plan=structuredClone(V2_DEFAULT_STUDY_PLAN);const week=plan.weeks[3];if(week.layout==='days')week.days[0]=null;return {revision:3,plan,updatedAt:null};}`],
+  ['src/lib/server/v2StudyPlan.ts', `import {V2_DEFAULT_STUDY_PLAN} from '@/lib/v2StudyPlan';export async function readV2StudyPlan(){const plan=structuredClone(V2_DEFAULT_STUDY_PLAN);plan.weeks[3].items.splice(0,1);return {revision:3,plan,updatedAt:null};}`],
 ]) { if (copied.has(file)) throw Error('The Study Plan fixture needs its own stub for ' + file); copied.add(file); await put(file, body); }
 await copySource('src/app/study-plan/page.tsx');
 async function test(name, run, mobile = false) {
@@ -432,7 +432,7 @@ async function runTests() {
     await open('RC Inferences + CR Paradoxes', id(625), 'verbal'); // a feedback-locked session still opens its course page
     await open('Multi-Source Reasoning', id(644), 'di');
     assert.equal(await page.getByRole('link').filter({ hasText: 'Two-Part Analysis' }).count(), 0);
-    assert.equal(await page.locator('li').filter({ has: page.getByRole('heading', { name: 'Week 3', exact: true }) }).getByText('No class', { exact: true }).count(), 1);
+    assert.equal(await page.locator('li').filter({ has: page.getByRole('heading', { name: 'Week 3', exact: true }) }).locator('a, [data-static]').count(), 2);
     assert.equal(await page.getByText('Graphical Interpretation').count(), 0); // removed in the saved plan
     await page.getByRole('link').filter({ hasText: 'Quant topic 2' }).waitFor(); // the session's own topic
     await page.getByText('Session coming soon', { exact: true }).waitFor();

@@ -112,7 +112,8 @@ try{
  const build=spawn(process.execPath,[next,'build','--webpack'],{cwd:root,env,stdio:['ignore','pipe','pipe']});build.stdout.pipe(log,{end:false});build.stderr.pipe(log,{end:false});assert.equal(await new Promise(resolve=>build.on('exit',resolve)),0,'Fixture build failed');
  server=spawn(process.execPath,[next,'start','--hostname','127.0.0.1','--port',String(port)],{cwd:root,env,stdio:['ignore','pipe','pipe']});server.stdout.pipe(log,{end:false});server.stderr.pipe(log,{end:false});await until(async()=>assert.equal((await fetch(origin+'/admin')).status,200));browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE||'/usr/bin/chromium'});
  const dragTo=async(page,source,target)=>{await target.scrollIntoViewIfNeeded();await source.scrollIntoViewIfNeeded();const from=await source.boundingBox(),to=await target.boundingBox();await page.mouse.move(from.x+from.width/2,from.y+Math.min(from.height/2,20));await page.mouse.down();await page.mouse.move(from.x+from.width/2+12,from.y+20,{steps:4});await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12});await page.mouse.up();};
- const slot=(page,week,day)=>page.locator(`[data-slot="slot:${week}:${day}"]`);
+ const slot=(page,week,index)=>page.locator(`[data-slot="Week ${week} · class ${index+1}"]`);
+ const weekEnd=(page,week)=>page.locator(`[data-slot="Week ${week} · add a class"]`);
  const noOverflow=async page=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'The page scrolls sideways');
  await test('Study Plan arranges classes by drag and drop, saves, and keeps the result',async page=>{
   await page.goto(origin+'/admin/v2/study-plan');await page.getByRole('heading',{name:'Study Plan',exact:true}).waitFor();
@@ -124,24 +125,29 @@ try{
   await until(async()=>assert.match(await slot(page,1,2).textContent(),/QA 2.*Pipes & Cisterns/));
   assert.match(await slot(page,2,2).textContent(),/QA 1.*Fractions/);
   await page.getByText('Unsaved changes',{exact:true}).waitFor();
-  // Take DI 2 off, then put it back with the keyboard-friendly Place here.
+  // Take DI 2 off, then put it back at the end of the week with the keyboard-friendly Place here.
   await slot(page,3,0).getByRole('button',{name:'Take DI 2 off the plan'}).click();
-  assert.match(await slot(page,3,0).textContent(),/Drop a class here/);
+  assert.doesNotMatch(await page.locator('[data-week="3"]').textContent(),/DI 2/);
   await page.getByRole('button',{name:/^DI, \d+ of 4 in the plan$/}).click();
   const di2=page.getByRole('button',{name:/^DI 2: Graphical Interpretation\. Not in the plan/});await di2.click();assert.equal(await di2.getAttribute('aria-pressed'),'true');
-  await page.getByRole('button',{name:'Place DI 2 in Week 3 · class 1',exact:true}).click();
-  assert.match(await slot(page,3,0).textContent(),/DI 2.*Graphical Interpretation/);
-  await page.getByRole('button',{name:/^DI 2: Graphical Interpretation\. Week 3 · class 1/}).waitFor();
+  await page.getByRole('button',{name:'Place DI 2 in Week 3',exact:true}).click();
+  assert.match(await slot(page,3,2).textContent(),/DI 2.*Graphical Interpretation/);
+  await page.getByRole('button',{name:/^DI 2: Graphical Interpretation\. Week 3 · class 3/}).waitFor();
+  // A week takes as many classes as Admin adds: a fourth class in Week 2.
+  await dragTo(page,page.getByRole('button',{name:/^Programme: New event/}),weekEnd(page,2));
+  const event=page.getByRole('textbox',{name:'Programme name'});await event.waitFor();await event.fill('Doubt clearing');await event.press('Enter');
+  assert.match(await slot(page,2,3).textContent(),/Doubt clearing/);
   // A session without a number can't be placed, and says why.
   await page.getByRole('button',{name:/^Quant, /}).click();await page.getByText('Add a number to its name',{exact:false}).waitFor();
   // A new week, with a mock dragged in and named.
   await page.getByRole('button',{name:'+ Add week 9',exact:true}).click();
-  await dragTo(page,page.getByRole('button',{name:/^Mock: New mock/}),slot(page,9,0));
+  await dragTo(page,page.getByRole('button',{name:/^Mock: New mock/}),weekEnd(page,9));
   const name=page.getByRole('textbox',{name:'Mock name'});await name.waitFor();await name.fill('Practice Mock');await name.press('Enter');
   assert.match(await slot(page,9,0).textContent(),/Practice Mock/);
   await page.getByRole('button',{name:'Save plan',exact:true}).click();await page.getByText(/^Saved ·/).waitFor();
   assert.equal(state.studyPlan.revision,1);assert.equal(state.studyPlan.plan.weeks.length,10);
-  assert.deepEqual(state.studyPlan.plan.weeks[1].days[2],{kind:'session',section:'quant',number:2,title:'Pipes & Cisterns + Work & Time + Speed, Time, Distance'});
+  assert.deepEqual(state.studyPlan.plan.weeks[1].items[2],{kind:'session',section:'quant',number:2,title:'Pipes & Cisterns + Work & Time + Speed, Time, Distance'});
+  assert.deepEqual(state.studyPlan.plan.weeks[2].items.map(item=>item.title).slice(3),['Doubt clearing']);assert.equal(state.studyPlan.plan.weeks[3].items.length,3);
   await page.reload();await page.getByRole('heading',{name:'Study Plan',exact:true}).waitFor();
   assert.match(await slot(page,9,0).textContent(),/Practice Mock/);assert.equal(await page.getByText('Students currently see the built-in',{exact:false}).count(),0);
  });

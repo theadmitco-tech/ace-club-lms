@@ -15,39 +15,32 @@ import { saveStudyPlanAction } from './actions';
 import styles from './studyPlan.module.css';
 
 type Item = V2StudyPlanClass;
-/** A place in the plan: a day (0–2) of a week, or the week as a whole (-1). */
-type Slot = { week: number; day: number };
+/** A placed class: its week and its position in that week. */
+type Pos = { week: number; index: number };
 type TraySession = V2LibrarySession & { number: number | null; topic: string };
 
-const slotId = (slot: Slot) => `slot:${slot.week}:${slot.day}`;
-const parseSlot = (id: string): Slot | null => {
-  const match = /^slot:(\d+):(-1|[0-2])$/.exec(id);
-  return match ? { week: Number(match[1]), day: Number(match[2]) } : null;
+const itemId = (pos: Pos) => `item:${pos.week}:${pos.index}`;
+const onId = (pos: Pos) => `on:${pos.week}:${pos.index}`;
+const endId = (week: number) => `end:${week}`;
+const parsePos = (id: string, prefix: 'item' | 'on'): Pos | null => {
+  const match = new RegExp(`^${prefix}:(\\d+):(\\d+)$`).exec(id);
+  return match ? { week: Number(match[1]), index: Number(match[2]) } : null;
 };
-const sameSlot = (a: Slot | null, b: Slot | null) => !!a && !!b && a.week === b.week && a.day === b.day;
-const slotName = (slot: Slot) => `Week ${slot.week}${slot.day === -1 ? '' : ` · class ${slot.day + 1}`}`;
+const parseEnd = (id: string) => { const match = /^end:(\d+)$/.exec(id); return match ? Number(match[1]) : null; };
+const samePos = (a: Pos | null, b: Pos | null) => !!a && !!b && a.week === b.week && a.index === b.index;
+const posName = (pos: Pos) => `Week ${pos.week} · class ${pos.index + 1}`;
 const subjectOf = (item: Item) => item.kind === 'session' ? item.section : item.kind;
 const itemLabel = (item: Item) => item.kind === 'session' ? v2StudyPlanLabel(item) : item.kind === 'mock' ? 'Mock' : 'Programme';
 
-function itemAt(plan: V2StudyPlan, slot: Slot): Item | null {
-  const week = plan.weeks[slot.week];
-  if (!week) return null;
-  return slot.day === -1 ? (week.layout === 'whole' ? week.whole : null) : (week.layout === 'days' ? week.days[slot.day] : null);
-}
-function setAt(plan: V2StudyPlan, slot: Slot, item: Item | null): V2StudyPlan {
-  return { ...plan, weeks: plan.weeks.map((week, index): V2StudyPlanWeek => {
-    if (index !== slot.week) return week;
-    if (slot.day === -1) return { layout: 'whole', whole: item };
-    const days = week.layout === 'days' ? [...week.days] : [null, null, null];
-    days[slot.day] = item;
-    return { layout: 'days', days: days as [Item | null, Item | null, Item | null] };
-  }) };
-}
-function slotsOf(plan: V2StudyPlan): Slot[] {
-  return plan.weeks.flatMap((week, index) => week.layout === 'whole' ? [{ week: index, day: -1 }] : [0, 1, 2].map(day => ({ week: index, day })));
-}
-function findSession(plan: V2StudyPlan, section: V2StudyPlanSection, number: number): Slot | null {
-  return slotsOf(plan).find(slot => { const item = itemAt(plan, slot); return item?.kind === 'session' && item.section === section && item.number === number; }) ?? null;
+const itemAt = (plan: V2StudyPlan, pos: Pos): Item | null => plan.weeks[pos.week]?.items[pos.index] ?? null;
+const editWeek = (plan: V2StudyPlan, week: number, edit: (items: Item[]) => Item[]): V2StudyPlan =>
+  ({ ...plan, weeks: plan.weeks.map((w, i): V2StudyPlanWeek => i === week ? { items: edit([...w.items]) } : w) });
+function findSession(plan: V2StudyPlan, section: V2StudyPlanSection, number: number): Pos | null {
+  for (const [week, w] of plan.weeks.entries()) {
+    const index = w.items.findIndex(item => item.kind === 'session' && item.section === section && item.number === number);
+    if (index >= 0) return { week, index };
+  }
+  return null;
 }
 
 export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable }: { initial: V2StudyPlanRecord; sessions: V2LibrarySession[]; sessionsUnavailable: boolean }) {
@@ -68,14 +61,11 @@ export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable 
   }), [sessions]);
   const topicOf = (item: Item) => item.kind === 'session' ? tray.find(s => s.section === item.section && s.number === item.number)?.topic ?? null : null;
   // Session titles follow Course content; the saved copy is what students see if a session is missing.
-  const current = useMemo(() => ({ ...plan, weeks: plan.weeks.map((week): V2StudyPlanWeek => {
-    const sync = (item: Item | null): Item | null => {
-      if (item?.kind !== 'session') return item;
-      const topic = tray.find(s => s.section === item.section && s.number === item.number)?.topic;
-      return topic && topic.length <= 160 ? { ...item, title: topic } : item;
-    };
-    return week.layout === 'whole' ? { layout: 'whole', whole: sync(week.whole) } : { layout: 'days', days: week.days.map(sync) as [Item | null, Item | null, Item | null] };
-  }) }), [plan, tray]);
+  const current = useMemo(() => ({ ...plan, weeks: plan.weeks.map((week): V2StudyPlanWeek => ({ items: week.items.map(item => {
+    if (item.kind !== 'session') return item;
+    const topic = tray.find(s => s.section === item.section && s.number === item.number)?.topic;
+    return topic && topic.length <= 160 ? { ...item, title: topic } : item;
+  }) })) }), [plan, tray]);
   const dirty = JSON.stringify(plan) !== JSON.stringify(saved.plan);
   const valid = !!parseV2StudyPlan(current);
   useAdminDraftGuard(dirty);
@@ -91,61 +81,68 @@ export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable 
 
   /** The class a drag or pick carries: a tray session, a new mock or event, or a class already placed. */
   function itemFrom(source: string): Item | null {
-    const slot = parseSlot(source);
-    if (slot) return itemAt(plan, slot);
+    const pos = parsePos(source, 'item');
+    if (pos) return itemAt(plan, pos);
     if (source === 'new:mock') return { kind: 'mock', title: 'Mock' };
     if (source === 'new:event') return { kind: 'event', title: 'Programme event' };
     const match = /^tray:(quant|verbal|di):(\d+)$/.exec(source);
     const session = match && tray.find(s => s.section === match[1] && s.number === Number(match[2]));
     return session && session.number ? { kind: 'session', section: session.section, number: session.number, title: session.topic.slice(0, 160) } : null;
   }
+  const nameOf = (item: Item) => `${itemLabel(item)}${item.kind === 'session' ? '' : ` “${item.title}”`}`;
 
-  function place(source: string, target: Slot) {
+  /** Places a class on another class (the two swap, or a new class goes in before it) or at the end of a week. */
+  function place(source: string, target: Pos | number) {
     const incoming = itemFrom(source);
     if (!incoming) return;
-    const from = parseSlot(source) ?? (incoming.kind === 'session' ? findSession(plan, incoming.section, incoming.number) : null);
-    if (sameSlot(from, target)) return;
-    const displaced = itemAt(plan, target);
-    let next = plan;
-    if (from) next = setAt(next, from, displaced); // the two classes swap places
-    next = setAt(next, target, incoming);
-    const name = `${itemLabel(incoming)}${incoming.kind === 'session' ? '' : ` “${incoming.title}”`}`;
-    change(next, from && displaced ? `${name} swapped with ${itemLabel(displaced)}.` : displaced ? `${name} placed in ${slotName(target)}, replacing ${itemLabel(displaced)}.` : `${name} placed in ${slotName(target)}.`);
-    if (source.startsWith('new:')) setEditing(slotId(target));
+    const from = parsePos(source, 'item') ?? (incoming.kind === 'session' && source.startsWith('tray:') ? findSession(plan, incoming.section, incoming.number) : null);
+    let next = plan, landed: Pos, note: string;
+    if (typeof target === 'number') {
+      if (from) next = editWeek(next, from.week, items => items.filter((_, i) => i !== from.index));
+      landed = { week: target, index: next.weeks[target].items.length };
+      next = editWeek(next, target, items => [...items, incoming]);
+      note = `${nameOf(incoming)} placed in ${posName(landed)}.`;
+    } else {
+      if (samePos(from, target)) return;
+      const displaced = itemAt(plan, target);
+      if (from && displaced) { // the two classes swap places
+        next = editWeek(next, from.week, items => { items[from.index] = displaced; return items; });
+        next = editWeek(next, target.week, items => { items[target.index] = incoming; return items; });
+        landed = target; note = `${nameOf(incoming)} swapped with ${itemLabel(displaced)}.`;
+      } else {
+        if (from) next = editWeek(next, from.week, items => items.filter((_, i) => i !== from.index));
+        const index = from && from.week === target.week && from.index < target.index ? target.index - 1 : target.index;
+        next = editWeek(next, target.week, items => { items.splice(index, 0, incoming); return items; });
+        landed = { week: target.week, index }; note = `${nameOf(incoming)} placed in ${posName(landed)}.`;
+      }
+    }
+    change(next, note);
+    if (source.startsWith('new:')) setEditing(itemId(landed));
     setPicked(null);
   }
 
-  function remove(slot: Slot) {
-    const item = itemAt(plan, slot);
+  function remove(pos: Pos) {
+    const item = itemAt(plan, pos);
     if (!item) return;
-    change(setAt(plan, slot, null), `${itemLabel(item)} taken off ${slotName(slot)}.`);
-    if (picked === slotId(slot)) setPicked(null);
+    change(editWeek(plan, pos.week, items => items.filter((_, i) => i !== pos.index)), `${itemLabel(item)} taken off Week ${pos.week}.`);
+    setPicked(null); setEditing(null);
   }
 
-  function rename(slot: Slot, title: string) {
-    const item = itemAt(plan, slot);
+  function rename(pos: Pos, title: string) {
+    const item = itemAt(plan, pos);
     setEditing(null);
     const clean = title.replace(/\s+/g, ' ').trim().slice(0, 160);
     if (!item || item.kind === 'session' || !clean || clean === item.title) return;
-    change(setAt(plan, slot, { ...item, title: clean }), `Renamed to “${clean}”.`);
-  }
-
-  function setLayout(index: number, layout: 'days' | 'whole') {
-    const week = plan.weeks[index];
-    if (week.layout === layout) return;
-    const items = week.layout === 'days' ? week.days.filter(Boolean) : [week.whole];
-    const next: V2StudyPlanWeek = layout === 'whole' ? { layout: 'whole', whole: items[0] ?? null } : { layout: 'days', days: [items[0] ?? null, null, null] };
-    change({ ...plan, weeks: plan.weeks.map((w, i) => i === index ? next : w) }, layout === 'whole' ? `Week ${index} is now one whole-week class.` : `Week ${index} now has three class days.`);
+    change(editWeek(plan, pos.week, items => { items[pos.index] = { ...item, title: clean }; return items; }), `Renamed to “${clean}”.`);
   }
 
   function addWeek() {
     if (plan.weeks.length >= V2_STUDY_PLAN_MAX_WEEKS) return;
-    change({ ...plan, weeks: [...plan.weeks, { layout: 'days', days: [null, null, null] }] }, `Week ${plan.weeks.length} added.`);
+    change({ ...plan, weeks: [...plan.weeks, { items: [] }] }, `Week ${plan.weeks.length} added.`);
   }
 
   function removeWeek(index: number) {
-    const week = plan.weeks[index];
-    const count = week.layout === 'whole' ? (week.whole ? 1 : 0) : week.days.filter(Boolean).length;
+    const count = plan.weeks[index].items.length;
     if (count && !window.confirm(`Remove week ${index} and its ${count === 1 ? 'class' : `${count} classes`}? Later weeks move up one week.`)) return;
     setPicked(null); setEditing(null);
     change({ ...plan, weeks: plan.weeks.filter((_, i) => i !== index) }, `Week ${index} removed; later weeks moved up.`);
@@ -171,9 +168,9 @@ export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable 
     setDragging(null);
     const source = String(event.active.id), over = event.over ? String(event.over.id) : null;
     if (!over) return;
-    if (over === 'tray') { const slot = parseSlot(source); if (slot) remove(slot); return; }
-    const target = parseSlot(over);
-    if (target) place(source, target);
+    if (over === 'tray') { const pos = parsePos(source, 'item'); if (pos) remove(pos); return; }
+    const target = parsePos(over, 'on') ?? parseEnd(over);
+    if (target !== null) place(source, target);
   }
 
   const visible = tray.filter(session => session.section === subject);
@@ -201,13 +198,13 @@ export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable 
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}
       accessibility={{ screenReaderInstructions: { draggable: 'Drag with a mouse or finger, or select the class and choose Place here.' } }}>
       <div className={styles.layout}>
-        <Tray dragging={!!dragging && !!parseSlot(dragging)}>
-          <div className={styles.trayHead}><h2>Classes</h2><span>Drag onto a day</span></div>
+        <Tray dragging={!!dragging && !!parsePos(dragging, 'item')}>
+          <div className={styles.trayHead}><h2>Classes</h2><span>Drag into a week</span></div>
           <div className={styles.trayOther}>
             <h3>Mocks and events</h3>
             <ul className={styles.trayRow}>
               {(['mock', 'event'] as const).map(kind => { const id = `new:${kind}`; return <li key={kind}><TrayChip id={id} subject={kind} picked={picked === id}
-                onPick={() => { setPicked(picked === id ? null : id); setMessage(picked === id ? 'Move cancelled.' : `New ${kind === 'mock' ? 'mock' : 'programme event'} selected. Choose Place here on a day.`); }}
+                onPick={() => { setPicked(picked === id ? null : id); setMessage(picked === id ? 'Move cancelled.' : `New ${kind === 'mock' ? 'mock' : 'programme event'} selected. Choose Place here in a week.`); }}
                 label={kind === 'mock' ? 'Mock' : 'Programme'} title={kind === 'mock' ? 'New mock' : 'New event'} meta={kind === 'mock' ? 'Links students to Mocks' : 'Orientation, break day, review…'} placed={false} compact /></li>; })}
             </ul>
           </div>
@@ -225,45 +222,39 @@ export default function StudyPlanBoard({ initial, sessions, sessionsUnavailable 
                 <span className={styles.chipTitle}>{session.title}</span><span className={styles.chipMeta}>Add a number to its name (for example “{V2_STUDY_PLAN_SECTIONS.find(s => s.section === session.section)!.prefix} 7: …”) to plan it</span></div></li>;
               const at = findSession(plan, session.section, session.number);
               const id = `tray:${session.section}:${session.number}`;
-              return <li key={session.key}><TrayChip id={id} subject={session.section} picked={picked === id} onPick={() => { setPicked(picked === id ? null : id); setMessage(picked === id ? 'Move cancelled.' : `${v2StudyPlanLabel({ kind: 'session', section: session.section, number: session.number!, title: '' })} selected. Choose Place here on a day.`); }}
-                label={v2StudyPlanLabel({ kind: 'session', section: session.section, number: session.number, title: '' })} title={session.topic} meta={at ? slotName(at) : 'Not in the plan'} placed={!!at} />
+              return <li key={session.key}><TrayChip id={id} subject={session.section} picked={picked === id} onPick={() => { setPicked(picked === id ? null : id); setMessage(picked === id ? 'Move cancelled.' : `${v2StudyPlanLabel({ kind: 'session', section: session.section, number: session.number!, title: '' })} selected. Choose Place here in a week.`); }}
+                label={v2StudyPlanLabel({ kind: 'session', section: session.section, number: session.number, title: '' })} title={session.topic} meta={at ? posName(at) : 'Not in the plan'} placed={!!at} />
               </li>;
             })}</ul>}
           <p className={styles.trayHint}>Drop a class here to take it off the plan.</p>
         </Tray>
 
         <section className={styles.board} aria-label="Weeks">
-          {pickedItem && <div className={styles.pickBar} role="note"><span>Placing <strong>{itemLabel(pickedItem)}{pickedItem.kind === 'session' ? ` · ${topicOf(pickedItem) ?? pickedItem.title}` : ''}</strong>: choose Place here on any day.</span>
+          {pickedItem && <div className={styles.pickBar} role="note"><span>Placing <strong>{itemLabel(pickedItem)}{pickedItem.kind === 'session' ? ` · ${topicOf(pickedItem) ?? pickedItem.title}` : ''}</strong>: choose Place here in any week.</span>
             <button type="button" onClick={() => { setPicked(null); setMessage('Move cancelled.'); }}>Cancel</button></div>}
           <ol className={styles.weeks}>
-            {plan.weeks.map((week, index) => {
-              const filled = week.layout === 'days' ? week.days.filter(Boolean).length : week.whole ? 1 : 0;
-              return <li key={index} className={styles.week}>
-                <div className={styles.weekHead}>
-                  <div><h3>Week {index}</h3>{index === 0 && <span>Before the course</span>}</div>
-                  <div className={styles.layoutToggle} role="group" aria-label={`Week ${index} layout`}>
-                    <button type="button" aria-pressed={week.layout === 'days'} onClick={() => setLayout(index, 'days')}>3 days</button>
-                    <button type="button" aria-pressed={week.layout === 'whole'} onClick={() => setLayout(index, 'whole')} disabled={week.layout === 'days' && filled > 1}
-                      title={week.layout === 'days' && filled > 1 ? 'Leave at most one class in this week first' : undefined}>Whole week</button>
-                  </div>
-                  {index > 0 && plan.weeks.length > 2 && <button type="button" className={styles.removeWeek} onClick={() => removeWeek(index)} aria-label={`Remove week ${index}`} title="Remove week">
-                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
-                  </button>}
-                </div>
-                <div className={week.layout === 'whole' ? styles.whole : styles.days}>
-                  {(week.layout === 'whole' ? [-1] : [0, 1, 2]).map(day => {
-                    const slot = { week: index, day }, item = itemAt(plan, slot), id = slotId(slot);
-                    return <DaySlot key={day} id={id} picked={!!picked && picked !== id} onPlace={() => picked && place(picked, slot)}
-                      placeLabel={pickedItem ? `Place ${itemLabel(pickedItem)} in ${slotName(slot)}` : ''}>
-                      {item && <PlacedCard id={id} item={item} title={item.kind === 'session' ? topicOf(item) ?? item.title : item.title}
-                        missing={item.kind === 'session' && !sessionsUnavailable && !topicOf(item)} picked={picked === id} editing={editing === id}
-                        onMove={() => { setPicked(picked === id ? null : id); setMessage(picked === id ? 'Move cancelled.' : `${itemLabel(item)} selected. Choose Place here on another day.`); }}
-                        onRemove={() => remove(slot)} onEdit={() => setEditing(id)} onRename={title => rename(slot, title)} onCancelEdit={() => setEditing(null)} />}
-                    </DaySlot>;
-                  })}
-                </div>
-              </li>;
-            })}
+            {plan.weeks.map((week, index) => <li key={index} className={styles.week}>
+              <div className={styles.weekHead}>
+                <div><h3>Week {index}</h3><span>{index === 0 ? 'Before the course' : week.items.length === 1 ? '1 class' : `${week.items.length} classes`}</span></div>
+                {index > 0 && plan.weeks.length > 2 && <button type="button" className={styles.removeWeek} onClick={() => removeWeek(index)} aria-label={`Remove week ${index}`} title="Remove week">
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
+                </button>}
+              </div>
+              <div className={styles.days} data-week={index}>
+                {week.items.map((item, i) => {
+                  const pos = { week: index, index: i }, id = itemId(pos);
+                  return <DropCell key={i} id={onId(pos)} label={posName(pos)} picked={!!picked && picked !== id} onPlace={() => picked && place(picked, pos)}
+                    placeLabel={pickedItem ? `Place ${itemLabel(pickedItem)} at ${posName(pos)}` : ''}>
+                    <PlacedCard id={id} item={item} title={item.kind === 'session' ? topicOf(item) ?? item.title : item.title}
+                      missing={item.kind === 'session' && !sessionsUnavailable && !topicOf(item)} picked={picked === id} editing={editing === id}
+                      onMove={() => { setPicked(picked === id ? null : id); setMessage(picked === id ? 'Move cancelled.' : `${itemLabel(item)} selected. Choose Place here in a week.`); }}
+                      onRemove={() => remove(pos)} onEdit={() => setEditing(id)} onRename={title => rename(pos, title)} onCancelEdit={() => setEditing(null)} />
+                  </DropCell>;
+                })}
+                <DropCell id={endId(index)} label={`Week ${index} · add a class`} picked={!!picked} onPlace={() => picked && place(picked, index)}
+                  placeLabel={pickedItem ? `Place ${itemLabel(pickedItem)} in Week ${index}` : ''} />
+              </div>
+            </li>)}
           </ol>
           <button type="button" className={styles.addWeek} onClick={addWeek} disabled={plan.weeks.length >= V2_STUDY_PLAN_MAX_WEEKS}>+ Add week {plan.weeks.length}</button>
         </section>
@@ -292,9 +283,10 @@ function TrayChip({ id, subject, label, title, meta, placed, picked, onPick, com
   </button>;
 }
 
-function DaySlot({ id, picked, onPlace, placeLabel, children }: { id: string; picked: boolean; onPlace: () => void; placeLabel: string; children: ReactNode }) {
+/** A place a class can be dropped: on a placed class, or the open space at the end of a week. */
+function DropCell({ id, label, picked, onPlace, placeLabel, children }: { id: string; label: string; picked: boolean; onPlace: () => void; placeLabel: string; children?: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id });
-  return <div ref={setNodeRef} className={styles.slot} data-slot={id} data-over={isOver || undefined} data-empty={!children || undefined}>
+  return <div ref={setNodeRef} className={styles.slot} data-slot={label} data-over={isOver || undefined} data-empty={!children || undefined}>
     {children || <div className={styles.drop}>{picked ? '' : 'Drop a class here'}</div>}
     {picked && <button type="button" className={styles.placeHere} onClick={onPlace} aria-label={placeLabel}>Place here</button>}
   </div>;

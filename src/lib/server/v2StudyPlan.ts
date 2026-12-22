@@ -32,7 +32,12 @@ export async function saveV2StudyPlan(value: unknown, expectedRevision: unknown)
     if (error?.code === 'PT409' || error?.code === '23505') return { status: 'conflict', message: 'Another save changed the Study Plan after this page opened. Reload to see it, then make your changes again.' };
     if (error?.code === '42501') return { status: 'error', message: 'The Study Plan could not be saved: this account is not an active Admin. Sign out and back in, then try again.' };
     if (error?.code === '22023') return { status: 'error', message: 'The Study Plan could not be saved: the database rejected the plan as invalid. Reload and try again.' };
-    if (error) return { status: 'error', message: `The Study Plan could not be saved (database error ${error.code || 'unknown'}). Reload and try again.` };
+    if (error) {
+      // Unexpected failures carry the database's own explanation, so the cause can be found from the report.
+      console.error('Study Plan save failed', { code: error.code, message: error.message, details: error.details, hint: error.hint });
+      const reason = [error.message, error.details].filter(Boolean).join(' ').slice(0, 300);
+      return { status: 'error', message: `The Study Plan could not be saved (database error ${error.code || 'unknown'}${reason ? `: ${reason}` : ''}). Reload and try again.` };
+    }
     const record = toRecord(data);
     return record ? { status: 'saved', record } : { status: 'error', message: 'The save could not be confirmed. Reload to check.' };
   } catch { return { status: 'error', message: 'The Study Plan could not be saved. Check your connection and try again.' }; }
