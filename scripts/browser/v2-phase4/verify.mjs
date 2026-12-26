@@ -219,12 +219,17 @@ async function runTests() {
     await page.getByRole('button', { name: 'Open Quant 4', exact: true }).getByText('Last opened', { exact: true }).waitFor();
     await noOverflow(page);
   });
-  await test('Quant feedback greys other Quant while current resources and other subjects remain available', async page => {
+  await test('Quant feedback greys other Quant and holds the current worksheet while other subjects remain available', async page => {
     state.obligations = [obligation()];
     await page.goto(origin);await page.screenshot({path:path.join(output,'student-feedback-gate.png'),fullPage:true});
     assert.equal(await page.getByRole('button', { name: 'Open Quant 5', exact: true }).isDisabled(), true);
     assert.equal(await page.getByRole('button', { name: 'Open Quant 4', exact: true }).isEnabled(), true);
     for (const title of ['Pre-class read', 'Recording', 'Post-class read', 'Worksheet']) await page.getByText(title, { exact: true }).first().waitFor();
+    // What comes after the class waits for this session's feedback; the pre-class read and recording stay open.
+    const quant4 = page.getByRole('article', { name: 'Session content: Quant 4' });
+    assert.equal(await quant4.getByText('Opens after your feedback', { exact: true }).count(), 2);
+    assert.equal(await quant4.getByText('Practice worksheet', { exact: true }).count(), 0); assert.equal(await quant4.getByText('Reflection reading', { exact: true }).count(), 0);
+    assert.equal(await quant4.getByRole('link', { name: /worksheet/i }).count(), 0);
     await page.getByRole('group',{name:'Course subjects',exact:true}).getByRole('button',{name:'Verbal',exact:true}).click();await page.getByRole('button', { name: 'Open Verbal 1', exact: true }).click();
     await page.getByRole('article', { name: 'Session content: Verbal 1' }).waitFor();
     await page.getByRole('group',{name:'Course subjects',exact:true}).getByRole('button',{name:'DI',exact:true}).click();await page.getByRole('button', { name: 'Open DI 1', exact: true }).click();
@@ -238,6 +243,8 @@ async function runTests() {
     await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
     await until(async () => assert.equal(await page.getByRole('button', { name: 'Open Quant 5', exact: true }).isEnabled(), true));
     assert.equal(state.submissions.length, 1); assert.equal(state.submissions[0].response.attendance, 'recording');
+    await page.getByRole('article', { name: 'Session content: Quant 4' }).getByText('Practice worksheet', { exact: true }).waitFor();
+    assert.equal(await page.getByText('Opens after your feedback', { exact: true }).count(), 0);
   });
   await test('Interrupted feedback preserves its request identifier and avoids duplicate submissions', async page => {
     state.obligations = [obligation()]; state.interruptOnce = true; await page.goto(origin);
