@@ -134,10 +134,13 @@ export function V2CourseSessionView({ session, mode, readingEndpoint, batchId, l
       // When nothing at all is in the session, one message below the stages says so instead.
       const recordingPending = kind === 'recordings' && !items.length && mode === 'student' && !!learning && stages.length > 1 && !sessionEmpty;
       if (!items.length && stages.length > 1 && !recordingPending) return null;
+      // While this session's feedback is due, what comes after the class (post-class read and worksheet) waits for it.
+      const awaitingFeedback = mode === 'student' && !!learning?.feedbackDue && (kind === 'postSessionReads' || kind === 'materials') && items.length > 0;
       return <li key={kind} className={styles.stage} aria-label={title}>
         <h4 className={styles.stageTitle}><span>{title}</span><small>{description}</small></h4>
-        <div className={styles.resources}>{recordingPending ? <div className={styles.pendingRecording} role="status"><strong>The recording isn’t available yet</strong><span>{learning?.feedbackDue ? 'You can still give feedback now. If you missed the live class, choose “I didn’t attend”. The recording will appear here once it’s added.' : 'It will appear here once it’s added. Everything else in this session is ready.'}</span></div>
-          : !items.length && <p className={styles.emptyRow}>Nothing has been added yet.</p>}{items.map(item => <Fragment key={item.key}>
+        <div className={styles.resources}>{awaitingFeedback ? <div className={styles.pendingRecording} role="status" data-awaiting-feedback><strong>Opens after your feedback</strong><span>Share your feedback on this session with the “Give feedback” button above to open the {kind === 'materials' ? 'worksheet' : 'post-class read'}.</span></div>
+          : recordingPending ? <div className={styles.pendingRecording} role="status"><strong>The recording isn’t available yet</strong><span>{learning?.feedbackDue ? 'You can still give feedback now. If you missed the live class, choose “I didn’t attend”. The recording will appear here once it’s added.' : 'It will appear here once it’s added. Everything else in this session is ready.'}</span></div>
+          : !items.length && <p className={styles.emptyRow}>Nothing has been added yet.</p>}{!awaitingFeedback && items.map(item => <Fragment key={item.key}>
             {kind === 'recordings' && batchId && <V2PlacedReadings sessions={[session]} placements={placements} placement="before_video" anchorKey={item.key} mode={mode} batchId={batchId} learningForSession={learning ? () => learning : undefined} />}
             <SessionResource item={item} kind={kind} mode={mode} readingEndpoint={readingEndpoint} sessionKey={session.key} batchId={batchId} learning={mode === 'student' ? learning : undefined} />
             {kind === 'recordings' && batchId && <V2PlacedReadings sessions={[session]} placements={placements} placement="after_video" anchorKey={item.key} mode={mode} batchId={batchId} learningForSession={learning ? () => learning : undefined} />}
